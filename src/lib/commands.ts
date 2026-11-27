@@ -82,6 +82,7 @@ export function allCommands(): Command[] {
     );
   }
   cmds.push(
+    { id: 'whats-new', label: "What's new", group: 'App', keywords: 'changelog release notes version history updates', run: () => ui.setChangelog(true) },
     { id: 'settings', label: 'Open settings', group: 'App', shortcut: 'Ctrl+,', keywords: 'preferences options', run: () => ui.setSettings(true) },
     { id: 'toggle-sidebar', label: settings.showSidebar ? 'Hide sidebar' : 'Show sidebar', group: 'View', shortcut: 'Ctrl+\\', run: () => settings.set({ showSidebar: !settings.showSidebar }) },
     { id: 'toggle-tabs', label: settings.showTabs ? 'Hide tab bar' : 'Show tab bar', group: 'View', run: () => settings.set({ showTabs: !settings.showTabs }) },

@@ -1,12 +1,18 @@
 # Changelog
 
+## 0.10.3 — 2026-11-27
+
+- **What's new** inside Scratch: the full list of changes, newest first, with your installed version marked. Open it from Settings → System → Updates → **What's new in Scratch**, or type *What's new* in the command palette. It's built into the app, so it works offline.
+
 ## 0.10.2 — 2026-11-27
 
 - **No more accidental archiving**: Archive and Trash on tabs and sidebar notes now appear after you rest the mouse there for a moment, and can't be clicked before that. A quick click always opens the tab.
 - Tabs with short titles are wider (at least 170 px), so the title stays visible and clickable next to those buttons.
+
 ## 0.10.1 — 2026-11-27
 
 - **Coloured notes in the sidebar** can now be tinted like the tabs: Settings → Layout → Note colours → Sidebar: **Tinted** or **Icon only** (the previous look, still the default). Tabs keep their own choice.
+
 ## 0.10.0 — 2026-11-27
 
 Line numbers on any note. Database schema 5 (adds the per-note setting; previous file kept as `notes.pre-v5.bak`).
@@ -15,6 +21,7 @@ Line numbers on any note. Database schema 5 (adds the per-note setting; previous
 - **Rich-text notes can be numbered too**: each paragraph, heading, list item, checklist item, quote, code block and table counts as one row. Wrapped text keeps one number, like Notepad++ with word wrap on.
 - **Defaults** in Settings → Editor → Line numbers: one for rich-text notes (off to start) and one for plain-text notes (on, as before).
 - Sync: update Scratch on both PCs. Until the other PC has 0.10, it shows "update this PC" instead of syncing.
+
 ## 0.9.0 — 2026-11-27
 
 **Scratch Web Clipper**: send things from your browser to Scratch.
@@ -23,10 +30,12 @@ Line numbers on any note. Database schema 5 (adds the per-note setting; previous
 - Each clip opens as a **new tab named after the page**, without taking you away from what you're doing. Headings, lists, bold, links and images come along. Images are saved into Scratch (not linked), and a line at the bottom links back to the page with the date.
 - Scratch doesn't need to be open: clipping starts it quietly in the tray. If anything gets in the way, clips wait safely and arrive the next time Scratch runs.
 - Setup: Settings → System → **Web clipper** shows the extension's folder and the steps for each browser (it's loaded as an unpacked extension).
+
 ## 0.8.4 — 2026-11-27
 
 - **Counts in the sidebar** can be turned off (Settings → Layout → Sidebar). The numbers beside Open, Library, Trash and the rest go away; each list still shows its total next to its title when you open it.
 - The sidebar section that holds Library, Tags, Archive and Trash is now called **Notes**, so it no longer reads "Library" twice.
+
 ## 0.8.3 — 2026-11-27
 
 Tags on the note, and quicker tidying.
@@ -35,6 +44,7 @@ Tags on the note, and quicker tidying.
 - **Archive · Trash · Close** on every tab and sidebar note: hover and the Archive and Trash buttons appear beside the X. Both have Undo. Turn the extra two off in Settings → Layout.
 - Tabs are a bit wider, and when they don't all fit, **◀ ▶ buttons** appear at the ends of the tab bar (the mouse wheel scrolls them too).
 - **Select all** at the top of every note list (Library, Inbox, Recently closed, Archive, Trash, search, collections). It selects everything the current filter shows.
+
 ## 0.8.2 — 2026-11-27
 
 Fewer things you didn't ask for.
@@ -45,6 +55,7 @@ Fewer things you didn't ask for.
   - **Inbox**: off hides the list and its count. Notes you close without saving are still kept, in Recently closed and search.
   - **Recently closed**.
 - Selecting notes in the Library, Inbox, Archive and Trash lists is easier: the whole area around the checkbox selects, so a near-miss no longer opens the note instead.
+
 ## 0.8.1 — 2026-11-27
 
 Google Drive setup fixes.
@@ -53,6 +64,7 @@ Google Drive setup fixes.
 - Sync errors now say what Google actually objected to and how to fix it, instead of a general "refused access (403)". For example, if Drive access wasn't ticked on Google's sign-in page, or the Drive API is off in the Cloud project the client belongs to.
 - Connecting now checks straight away that Google Drive access was allowed.
 - After **Disconnect**, the Google Drive form stays open so you can connect again in one click.
+
 ## 0.8.0 — 2026-11-27
 
 In-app updates.
@@ -61,6 +73,7 @@ In-app updates.
 - Settings → System → **Updates**: your version, *Check now*, and a switch for automatic checks. Also in the command palette (*Check for updates*).
 - Every update is signed and checked before it installs, so only real Scratch releases can be installed this way.
 - Your notes, settings and backups are untouched by updates (they live in your AppData folder, not the program folder).
+
 ## 0.7.0 — 2026-11-27
 
 Polish.

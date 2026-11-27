@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpCircle, Keyboard, RefreshCw, Zap } from 'lucide-react';
+import { ArrowUpCircle, Keyboard, RefreshCw, Sparkles, Zap } from 'lucide-react';
 import { checkForUpdates, useUpdates } from '../persist/updates';
 import { useSettings } from '../state/settings';
 import { isTauri } from '../lib/platform';
 import { formatDate, formatTime, type DateFormat, type TimeFormat } from '../lib/time';
 import { registerCaptureShortcut } from '../persist/system';
 import { ClipperSection } from './ClipperSection';
+import { useUi } from './uiStore';
 
 async function autostart() {
   return import('@tauri-apps/plugin-autostart');
@@ -212,6 +213,15 @@ function UpdatesSection() {
         <span className={`switch${s.autoCheckUpdates ? ' on' : ''}`}>
           <i />
         </span>
+      </button>
+      <button
+        className="btn wide"
+        onClick={() => {
+          useUi.getState().setSettings(false);
+          useUi.getState().setChangelog(true);
+        }}
+      >
+        <Sparkles size={16} /> What's new in Scratch
       </button>
     </>
   );
