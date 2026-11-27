@@ -1,0 +1,182 @@
+mod attachments;
+mod db;
+mod files;
+mod fsutil;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tauri::{Manager, State};
+
+/// Shared state. Storage paths are deliberately not tied to the app's name:
+/// `<data>/libraries/<library>/` holds everything for one library.
+pub struct AppState {
+    pub db: Mutex<rusqlite::Connection>,
+    pub data_dir: PathBuf,
+    pub library_dir: PathBuf,
+}
+
+impl AppState {
+    pub fn attachments_dir(&self) -> PathBuf {
+        self.library_dir.join("attachments")
+    }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+fn with_db<T>(state: &AppState, f: impl FnOnce(&mut rusqlite::Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+    let mut conn = state.db.lock().map_err(|_| "database lock poisoned".to_string())?;
+    f(&mut conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_index(state: State<'_, AppState>) -> Result<Vec<db::NoteMeta>, String> {
+    with_db(&state, |c| db::load_index(c))
+}
+
+#[tauri::command]
+fn load_contents(state: State<'_, AppState>, ids: Vec<String>) -> Result<HashMap<String, String>, String> {
+    with_db(&state, |c| db::load_contents(c, &ids))
+}
+
+#[tauri::command]
+fn save_notes(state: State<'_, AppState>, notes: Vec<db::NoteSave>) -> Result<(), String> {
+    with_db(&state, |c| db::save_notes(c, &notes, now_ms()))
+}
+
+#[tauri::command]
+fn delete_notes(state: State<'_, AppState>, ids: Vec<String>) -> Result<(), String> {
+    with_db(&state, |c| db::delete_notes(c, &ids, now_ms()))
+}
+
+#[tauri::command]
+fn get_kv(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
+    with_db(&state, |c| db::get_kv(c, &key))
+}
+
+#[tauri::command]
+fn set_kv(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
+    with_db(&state, |c| db::set_kv(c, &key, &value))
+}
+
+#[tauri::command]
+fn list_revisions(state: State<'_, AppState>, note_id: String) -> Result<Vec<db::RevisionMeta>, String> {
+    with_db(&state, |c| db::list_revisions(c, &note_id))
+}
+
+#[tauri::command]
+fn get_revision(state: State<'_, AppState>, id: i64) -> Result<Option<db::Revision>, String> {
+    with_db(&state, |c| db::get_revision(c, id))
+}
+
+#[tauri::command]
+fn snapshot_note(state: State<'_, AppState>, note_id: String, reason: String, label: Option<String>) -> Result<Option<i64>, String> {
+    let reason = if reason == "before-restore" { "before-restore" } else { "manual" };
+    with_db(&state, |c| db::snapshot_note(c, &note_id, reason, label.as_deref().filter(|l| !l.trim().is_empty()), now_ms()))
+}
+
+#[tauri::command]
+fn label_revision(state: State<'_, AppState>, id: i64, label: Option<String>) -> Result<(), String> {
+    with_db(&state, |c| db::label_revision(c, id, label.as_deref().filter(|l| !l.trim().is_empty())))
+}
+
+#[tauri::command]
+fn list_tags(state: State<'_, AppState>) -> Result<Vec<db::TagInfo>, String> {
+    with_db(&state, |c| db::list_tags(c))
+}
+
+#[tauri::command]
+fn set_tag_color(state: State<'_, AppState>, name: String, color: Option<String>) -> Result<(), String> {
+    with_db(&state, |c| db::set_tag_color(c, &name, color.as_deref()))
+}
+
+#[tauri::command]
+fn rename_tag(state: State<'_, AppState>, from: String, to: String) -> Result<(), String> {
+    with_db(&state, |c| db::rename_tag(c, &from, &to, now_ms()))
+}
+
+#[tauri::command]
+fn delete_tag(state: State<'_, AppState>, name: String) -> Result<(), String> {
+    with_db(&state, |c| db::delete_tag(c, &name))
+}
+
+#[tauri::command]
+fn search_notes(
+    state: State<'_, AppState>,
+    query: String,
+    include_archived: bool,
+    include_trashed: bool,
+) -> Result<Vec<db::SearchHit>, String> {
+    with_db(&state, |c| db::search(c, &query, include_archived, include_trashed, 200))
+}
+
+/// Ids in the Trash longer than `days`. The UI removes them (permanent delete
+/// goes through the same path as "Delete forever").
+#[tauri::command]
+fn expired_trash(state: State<'_, AppState>, days: i64) -> Result<Vec<String>, String> {
+    if days <= 0 {
+        return Ok(vec![]);
+    }
+    with_db(&state, |c| db::expired_trash(c, days * 24 * 60 * 60 * 1000, now_ms()))
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Must be first: a second launch focuses the running window instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .register_uri_scheme_protocol("att", attachments::protocol)
+        .setup(|app| {
+            // SCRATCH_DATA_DIR lets tests and dev runs use a throwaway library.
+            let data_dir = match std::env::var_os("SCRATCH_DATA_DIR") {
+                Some(dir) => PathBuf::from(dir),
+                None => app.path().app_data_dir()?,
+            };
+            let library_dir = data_dir.join("libraries").join("personal");
+            std::fs::create_dir_all(library_dir.join("attachments"))?;
+            let conn = db::open(&library_dir.join("notes.db"))?;
+            app.manage(AppState { db: Mutex::new(conn), data_dir, library_dir });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            load_index,
+            load_contents,
+            save_notes,
+            delete_notes,
+            get_kv,
+            set_kv,
+            list_revisions,
+            get_revision,
+            snapshot_note,
+            label_revision,
+            list_tags,
+            set_tag_color,
+            rename_tag,
+            delete_tag,
+            search_notes,
+            expired_trash,
+            attachments::save_attachment,
+            files::export_note,
+            files::open_text_files,
+            files::scan_notepadpp,
+            files::load_settings,
+            files::save_settings,
+            files::data_info,
+            files::open_data_dir,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Scratch");
+}

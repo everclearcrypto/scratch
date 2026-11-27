@@ -1,0 +1,57 @@
+# Scratch
+
+A fast, local-first scratchpad for Windows. Open it, make a tab, type. Everything saves as you go, survives closing and crashes, and stays on your PC.
+
+Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; the stack also builds for macOS and Linux.
+
+## What works today
+
+- Tabs across the top **and** a list of open notes down the side, kept in the same order. Drag to reorder in either.
+- Rich-text notes (headings, lists, checklists, quotes, code, tables, links, colours, highlights) with Markdown shortcuts (`# `, `- `, `1. `, `[ ] `, `> `, ` ``` `).
+- Plain-text notes for code, prompts and raw data.
+- Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
+- Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
+- Library with tags, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
+- Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
+- Save a copy of any note as `.txt`, `.md` (images saved next to it) or a self-contained `.html` page.
+- Open `.txt` / `.md` files as notes; one-click import of your open Notepad++ tabs.
+- Nine themes in dark and light, accent gradients, gradient or plain sidebar / title bar / status bar, pure-black mode.
+- Hex colour codes show a swatch; click it to copy the code.
+
+## Install
+
+Run the installer from `src-tauri/target/release/bundle/nsis/` (built with `npm run tauri build`). It installs per-user; no admin rights needed. WebView2 ships with Windows 11; the installer fetches it on older systems.
+
+## Where notes are stored
+
+`%APPDATA%\app.scratchpad.desktop\`
+
+| Path | Contents |
+|---|---|
+| `libraries\personal\notes.db` | SQLite database: notes, revision snapshots, workspace |
+| `libraries\personal\attachments\` | Pasted images, named by their SHA-256 hash |
+| `settings.json` | Appearance and layout preferences |
+
+Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md](ARCHITECTURE.md) for the formats.
+
+## Keyboard
+
+| Keys | Action |
+|---|---|
+| Ctrl+N / Ctrl+Shift+N | New note / new plain-text note |
+| Double-click empty tab bar or sidebar space | New note |
+| Ctrl+W | Close note (kept in Recently closed) |
+| Ctrl+Shift+T | Reopen last closed note |
+| Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1…9 | Switch notes |
+| Ctrl+P | Jump to any note by title or text |
+| Ctrl+O | Open .txt / .md files as notes |
+| Ctrl+S | Save to Library (title & tags) |
+| Ctrl+Shift+F | Search all notes |
+| Ctrl+Shift+H | Version history |
+| Ctrl+Shift+S | Save a copy as a file |
+| Ctrl+Shift+V | Paste as plain text |
+| F2 | Rename |
+| Ctrl+\ | Show / hide sidebar |
+| Ctrl+, | Settings |
+
+Development: see [DEVELOPMENT.md](DEVELOPMENT.md). Plans: [ROADMAP.md](ROADMAP.md).

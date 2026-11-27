@@ -1,0 +1,46 @@
+import type { JSONContent } from '@tiptap/react';
+import type { Note } from '../types';
+
+const LIST_PREFIX = /^(?:[-*+•]|\d+[.)]|#{1,6}|>|\[[ xX]\])\s+/;
+
+/** First meaningful line, used as the automatic title. Never alters content. */
+export function firstLine(text: string): string {
+  for (const raw of text.split('\n')) {
+    let line = raw.trim();
+    // Strip stacked markers such as "- [ ] ".
+    for (let prev = ''; prev !== line; ) {
+      prev = line;
+      line = line.replace(LIST_PREFIX, '').trim();
+    }
+    if (line) return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+  }
+  return '';
+}
+
+export function displayTitle(n: Note): string {
+  if (n.title) return n.title;
+  const auto = firstLine(n.plain);
+  if (auto) return auto;
+  if (hasImage(n.rich)) return 'Image note';
+  return n.untitledNumber > 1 ? `Untitled ${n.untitledNumber}` : 'Untitled';
+}
+
+export function hasImage(doc: JSONContent | null | undefined): boolean {
+  if (!doc) return false;
+  if (doc.type === 'image') return true;
+  return (doc.content ?? []).some(hasImage);
+}
+
+/** Empty, untouched scratchpads may be discarded on close; anything else is kept. */
+export function isEffectivelyEmpty(n: Note): boolean {
+  return n.plain.trim() === '' && !hasImage(n.rich) && n.title === null && n.tags.length === 0;
+}
+
+export function wordCount(text: string): number {
+  const m = text.match(/[\p{L}\p{N}'’_-]+/gu);
+  return m ? m.length : 0;
+}
+
+export function newId(): string {
+  return crypto.randomUUID();
+}

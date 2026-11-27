@@ -1,0 +1,34 @@
+import type { Extensions } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Placeholder } from '@tiptap/extensions';
+import { Color, TextStyle } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { HexSwatch } from './hexSwatch';
+import { ScratchImage } from './images';
+
+export function richExtensions(onCopyHex: (hex: string) => void): Extensions {
+  return [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      undoRedo: { depth: 1000, newGroupDelay: 500 },
+      link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+    }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    ScratchImage.configure({
+      allowBase64: true,
+      resize: { enabled: true, directions: ['left', 'right', 'bottom-right'], minWidth: 48, alwaysPreserveAspectRatio: true },
+    }),
+    Placeholder.configure({ placeholder: 'Start typing…' }),
+    TextStyle,
+    Color,
+    Highlight.configure({ multicolor: true }),
+    Table.configure({ resizable: true }),
+    TableRow,
+    TableHeader,
+    TableCell,
+    HexSwatch.configure({ onCopy: onCopyHex }),
+  ];
+}

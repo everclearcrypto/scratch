@@ -1,0 +1,92 @@
+# Architecture
+
+## Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Shell | Tauri 2 (Rust) | Uses the system WebView2. Small installer, low idle CPU/RAM. |
+| UI | React 19 + TypeScript, Zustand | Plain CSS with design tokens (no CSS framework). |
+| Rich editor | TipTap 3 (ProseMirror) | Same extension set is reused headlessly for import/export. |
+| Plain editor | `<textarea>` (interim) | CodeMirror 6 planned for line numbers / find. |
+| Storage | SQLite (rusqlite, bundled) | WAL, `synchronous=FULL`. |
+
+## Source layout
+
+```
+src/
+  state/        store.ts (notes + workspace), settings.ts, previewNotes.ts (browser preview only)
+  persist/      backend.ts (typed IPC), autosave.ts, boot.ts (session restore)
+  editor/       extensions.ts, images.ts (attachments, att: URLs), hexSwatch.ts, editorRegistry.ts
+  lib/          notes.ts (titles, emptiness), convert.ts (doc <-> text), exporters.ts (md/html/txt), actions.ts
+  components/   TitleBar, Sidebar, TabBar, Workspace, EditorPane, PlainPane, Toolbar, StatusBar,
+                SettingsPanel, ImportDialog, QuickSwitcher, ContextMenu
+  theme/        themes.ts (palettes)
+  styles/       global.css (tokens), chrome.css, editor.css, surfaces.css
+src-tauri/src/
+  lib.rs        app setup, plugins, note/kv commands
+  db.rs         schema, migrations, note storage, revisions
+  attachments.rs content-addressed image store + `att` URI scheme
+  files.rs      save-a-copy, open files, Notepad++ import, settings file
+  fsutil.rs     atomic writes, text decoding
+```
+
+## Data model
+
+A note's **status** (`scratch`, `library`, `archived`, `trashed`) is independent of whether it is **open**. Closing a tab only removes it from the workspace; an untouched, empty scratchpad is the only thing discarded on close.
+
+### Database (`notes.db`, schema version in `PRAGMA user_version`)
+
+- `notes` — `id` (UUID), `title` (manual title or NULL = derived from first line), `untitled_number`, `format` (`rich`|`plain`), `content`, `plain_text`, `status`, `pinned`, `color`, `created_at`/`updated_at`/`opened_at` (ms since epoch), `rev`.
+  - `content` for rich notes is TipTap/ProseMirror JSON; for plain notes it is the text itself.
+  - `plain_text` is derived text used for titles, counts and search.
+  - v2 adds `trashed_at`, `prev_status` (where a trashed note is restored to) and `has_images`.
+- `tags` (`id`, `name` unique case-insensitive, `color`) and `note_tags` (`note_id`, `tag_id`). Tags are metadata, never written into note text.
+- `notes_fts` — FTS5 index over display title, body text and tags, maintained in the same transaction as each save. Queries are built from the user's words as quoted prefix terms (`"subm"*`), so search input can never be interpreted as FTS syntax.
+- `revisions` — `note_id`, `created_at`, `reason`, `label`, `title`, `format`, `content`, `plain_text`. See *Version history* below.
+- `tombstones` — ids of permanently deleted notes. Needed so sync can never resurrect a deletion.
+- `kv` — `workspace` (open tab order, active tab, recently closed, sidebar width, always-on-top).
+
+### Version history
+
+A snapshot stores the note **as it was before** the change being saved:
+
+| Trigger | `reason` |
+|---|---|
+| A save when the last snapshot is ≥ 10 min old (first edit after a break; every 10 min of continuous editing) | `auto` |
+| A save that removes ≥ 40 % of a note (≥ 200 chars) or ≥ 1,000 chars, unless a snapshot was taken < 30 s ago | `large-change` |
+| Before *Replace current* from history | `before-restore` |
+| *Save version now* | `manual` |
+
+Retention runs after each snapshot: everything from the last 24 h; the newest per hour for 7 days; per day for 30 days; per week after that; at most 300 automatic snapshots. Named versions (`label`) and manual ones are never pruned. Restoring defaults to a **new note**; *Replace current* snapshots first and goes through the editor, so Ctrl+Z also undoes it.
+
+### Lifecycle
+
+`scratch` (open or in Inbox when closed) → `library` (Ctrl+S) → `archived` → back to `library`. Trash sets `prev_status` + `trashed_at` and restores to `prev_status`. *Delete forever* (and optional Trash retention, off by default) removes the row, its revisions, tags and index entry, and writes a tombstone.
+
+Migrations run at startup. Before upgrading an existing schema a consistent copy is written with `VACUUM INTO notes.pre-vN.bak`. A database from a newer app version is refused rather than modified.
+
+### Attachments
+
+Images are stored once per content as `attachments/<sha256>.<ext>` (atomic write; never modified). Documents reference them as `att:<sha256>.<ext>`. The editor maps that to `http://att.localhost/<file>`, served by a custom URI scheme that only serves validly-named files from the attachment folder. Attachments are never deleted yet; orphan cleanup will only remove files unreferenced by any note or revision.
+
+### Library boundary
+
+Everything for one library lives under `libraries/<name>/`. Work/personal separation and sync will be built on this folder boundary, not on tags.
+
+## Saving
+
+1. The editor debounces document changes into the store (250 ms).
+2. `autosave.ts` subscribes to the store, tracks changed note ids and workspace fields, and writes them in one transaction ~350 ms later. Writes are serialised; failures are retried every 3 s and shown in the status bar.
+3. Window blur and the close button flush everything immediately. If the final save fails, the window stays open with a warning.
+
+Verified end-to-end: text typed 1 s before a forced process kill is present after restart (see DEVELOPMENT.md).
+
+## Security
+
+- Strict CSP: scripts and styles only from the app; images only from the app, `data:`/`blob:` and the attachment scheme. Remote images in pasted HTML become links instead of being fetched.
+- Capabilities grant only the window operations the UI uses. Rust commands validate inputs (attachment names, settings JSON).
+- No network access, telemetry or accounts.
+
+## Sync (planned)
+
+Like Stash: each device writes its own change file to a private Google Drive app folder (`drive.file` scope); devices merge per field with hybrid logical clocks, tombstones win, and concurrent edits to the same note body keep both versions as a conflict instead of overwriting. The SQLite file itself is never synced.

@@ -1,0 +1,278 @@
+/* ───────────────────────── Tokens ─────────────────────────
+   Seed colours (--bg0…--warn) are set by theme/appearance.ts.
+   Everything here is derived, so every theme gets the same polish. */
+
+:root {
+  --font-ui: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-editor: var(--font-ui);
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --editor-size: 15px;
+  --editor-leading: 1.6;
+
+  --hover: color-mix(in oklab, var(--text) 6%, transparent);
+  --press: color-mix(in oklab, var(--text) 10%, transparent);
+  --border: color-mix(in oklab, var(--text) 8%, transparent);
+  --border-strong: color-mix(in oklab, var(--text) 14%, transparent);
+  --accent: var(--a2);
+  --accent-soft: color-mix(in oklab, var(--a2) 16%, transparent);
+  --accent-text: color-mix(in oklab, var(--a2) 70%, var(--text));
+  --grad: linear-gradient(90deg, var(--a1), var(--a2) 52%, var(--a3));
+  --grad-diag: linear-gradient(135deg, var(--a1), var(--a2) 52%, var(--a3));
+  --grad-v: linear-gradient(180deg, var(--a1), var(--a2) 52%, var(--a3));
+  --grad-soft: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--a1) 20%, transparent),
+    color-mix(in oklab, var(--a2) 12%, transparent) 55%,
+    color-mix(in oklab, var(--a3) 4%, transparent)
+  );
+  --selection: color-mix(in oklab, var(--a2) 34%, transparent);
+  --ring: 0 0 0 2px color-mix(in oklab, var(--a2) 55%, transparent);
+
+  --radius-s: 6px;
+  --radius-m: 9px;
+  --radius-l: 14px;
+
+  --shadow-card: 0 1px 0 0 color-mix(in oklab, white 4%, transparent) inset, 0 18px 50px -20px rgb(0 0 0 / 0.55),
+    0 2px 8px -2px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 24px 60px -12px rgb(0 0 0 / 0.6), 0 4px 14px rgb(0 0 0 / 0.35);
+
+  /* Tab / label colours: readable on dark, independent of hue for Flux. */
+  --tab-blue: #6ea4ff;
+  --tab-violet: #a98bff;
+  --tab-pink: #ff7cc8;
+  --tab-red: #ff6b7a;
+  --tab-orange: #ffa25c;
+  --tab-yellow: #f5cf5a;
+  --tab-green: #5fd49a;
+  --tab-teal: #4fd1d0;
+
+  /* Theme-adaptive text and highlight colours stored in notes as var() refs. */
+  --tc-muted: var(--muted);
+  --tc-blue: #7fb0ff;
+  --tc-violet: #b79bff;
+  --tc-pink: #ff8ccf;
+  --tc-red: #ff7b86;
+  --tc-orange: #ffad6b;
+  --tc-yellow: #f3d36b;
+  --tc-green: #6fdba6;
+  --tc-teal: #5ed8d6;
+  --hl-yellow: rgb(255 200 70 / 0.3);
+  --hl-pink: rgb(255 110 190 / 0.28);
+  --hl-violet: rgb(160 125 255 / 0.3);
+  --hl-blue: rgb(90 150 255 / 0.3);
+  --hl-green: rgb(80 210 140 / 0.28);
+  --hl-orange: rgb(255 150 70 / 0.3);
+}
+
+:root[data-mode='light'] {
+  --hover: color-mix(in oklab, var(--text) 5%, transparent);
+  --press: color-mix(in oklab, var(--text) 9%, transparent);
+  --border: color-mix(in oklab, var(--text) 10%, transparent);
+  --border-strong: color-mix(in oklab, var(--text) 17%, transparent);
+  --accent-text: color-mix(in oklab, var(--a2) 85%, var(--text));
+  --selection: color-mix(in oklab, var(--a2) 22%, transparent);
+  --shadow-card: 0 1px 2px rgb(20 20 50 / 0.06), 0 12px 36px -16px rgb(30 30 80 / 0.22);
+  --shadow-pop: 0 20px 50px -12px rgb(30 30 80 / 0.28), 0 3px 10px rgb(30 30 80 / 0.1);
+
+  --tab-blue: #2f6bea;
+  --tab-violet: #7444ff;
+  --tab-pink: #d23c8c;
+  --tab-red: #d4364a;
+  --tab-orange: #d06a12;
+  --tab-yellow: #b38a00;
+  --tab-green: #1d9a63;
+  --tab-teal: #138f8e;
+
+  --tc-blue: #2459d6;
+  --tc-violet: #6a3ce6;
+  --tc-pink: #c02f80;
+  --tc-red: #c42b3f;
+  --tc-orange: #b85a0b;
+  --tc-yellow: #8f6e00;
+  --tc-green: #17804f;
+  --tc-teal: #0f7776;
+  --hl-yellow: rgb(255 205 60 / 0.45);
+  --hl-pink: rgb(255 120 190 / 0.3);
+  --hl-violet: rgb(150 110 255 / 0.25);
+  --hl-blue: rgb(80 140 255 / 0.25);
+  --hl-green: rgb(60 200 130 / 0.28);
+  --hl-orange: rgb(255 150 60 / 0.3);
+}
+
+/* ───────────────────────── Base ───────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg0);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+::selection {
+  background: var(--selection);
+}
+
+kbd {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--text) 3%, transparent);
+}
+
+.grow {
+  flex: 1;
+}
+
+/* Thin, quiet scrollbars */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--text) 13%, transparent);
+  border: 4px solid transparent;
+  background-clip: content-box;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--text) 24%, transparent);
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ───────────────────────── Shared controls ───────────────────────── */
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  transition: background 120ms, color 120ms;
+}
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.icon-btn:active {
+  background: var(--press);
+}
+.icon-btn.dim {
+  color: var(--faint);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-m);
+  font-weight: 550;
+  color: var(--text);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
+  border: 1px solid var(--border);
+  transition: background 120ms, transform 120ms, box-shadow 160ms;
+}
+.btn:hover {
+  background: color-mix(in oklab, var(--text) 10%, transparent);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.primary {
+  color: white;
+  border-color: transparent;
+  background: var(--grad-diag);
+  box-shadow: 0 6px 22px -6px color-mix(in oklab, var(--a2) 70%, transparent),
+    0 1px 0 0 rgb(255 255 255 / 0.25) inset;
+}
+.btn.primary:hover {
+  filter: brightness(1.07);
+}
+.btn.primary kbd {
+  color: rgb(255 255 255 / 0.8);
+  border-color: rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.12);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: color-mix(in oklab, var(--bg0) 55%, transparent);
+  backdrop-filter: blur(3px);
+  animation: fade-in 120ms ease-out;
+}
+/* Appearance sheet: no blur, so theme changes preview live on the real UI. */
+.overlay.soft {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}

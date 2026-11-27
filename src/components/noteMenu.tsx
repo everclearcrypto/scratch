@@ -1,0 +1,57 @@
+import { Archive, BookMarked, Copy, CopyPlus, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2 } from 'lucide-react';
+import { useStore } from '../state/store';
+import { docToText } from '../lib/convert';
+import { saveCopy } from '../lib/actions';
+import type { MenuItem } from './ContextMenu';
+import { useUi } from './uiStore';
+
+const I = 15;
+
+/** Right-click menu shared by tabs and sidebar rows. */
+export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
+  const s = useStore.getState();
+  const ui = useUi.getState();
+  const n = s.notes[id];
+  if (!n) return [];
+  const idx = s.openIds.indexOf(id);
+  const closable = (ids: string[]) => ids.filter((x) => !s.notes[x]?.pinned);
+  const others = closable(s.openIds.filter((x) => x !== id));
+  const right = closable(s.openIds.slice(idx + 1));
+  const inLibrary = n.status === 'library';
+
+  return [
+    { label: 'Rename', icon: <Pencil size={I} />, shortcut: 'F2', onSelect: () => s.setRenaming({ id, where }) },
+    {
+      label: n.pinned ? 'Unpin' : 'Pin',
+      icon: n.pinned ? <PinOff size={I} /> : <Pin size={I} />,
+      onSelect: () => s.togglePin(id),
+    },
+    { kind: 'colors', value: n.color, onPick: (c) => s.setColor(id, c) },
+    { kind: 'sep' },
+    {
+      label: inLibrary ? 'Title & tags…' : 'Save to Library…',
+      icon: inLibrary ? <Tag size={I} /> : <BookMarked size={I} />,
+      shortcut: 'Ctrl+S',
+      onSelect: () => ui.setSaveDialog(id),
+    },
+    { label: 'Version history…', icon: <History size={I} />, shortcut: 'Ctrl+Shift+H', onSelect: () => ui.setHistory(id) },
+    { label: 'Save a copy as file…', icon: <FileDown size={I} />, shortcut: 'Ctrl+Shift+S', onSelect: () => void saveCopy(id) },
+    { label: 'Duplicate', icon: <CopyPlus size={I} />, disabled: !n.loaded, onSelect: () => s.duplicate(id) },
+    {
+      label: 'Copy as plain text',
+      icon: <Copy size={I} />,
+      onSelect: () => {
+        const text = n.format === 'rich' && n.rich ? docToText(n.rich) : n.plain;
+        void navigator.clipboard.writeText(text).then(() => s.showToast('Copied note text'));
+      },
+    },
+    { kind: 'sep' },
+    { label: 'Close', icon: <X size={I} />, shortcut: 'Ctrl+W', onSelect: () => s.close(id) },
+    { label: 'Close others', icon: <Layers size={I} />, disabled: !others.length, onSelect: () => s.closeMany(others) },
+    { label: 'Close to the right', icon: <ArrowRightToLine size={I} />, disabled: !right.length, onSelect: () => s.closeMany(right) },
+    { label: 'Close all', icon: <XCircle size={I} />, onSelect: () => s.closeMany(closable(s.openIds)) },
+    { kind: 'sep' },
+    { label: 'Archive', icon: <Archive size={I} />, onSelect: () => s.archive([id]) },
+    { label: 'Move to Trash', icon: <Trash2 size={I} />, danger: true, onSelect: () => s.trash([id]) },
+  ];
+}

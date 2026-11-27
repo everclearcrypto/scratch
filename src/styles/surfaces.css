@@ -1,0 +1,150 @@
+/* ─────────────── Surface styles (Settings → Appearance → Surfaces) ───────────────
+   Each chrome surface can be "gradient" (themed colour) or "plain". */
+
+/* Sidebar: a floating gradient panel. Colour mixes stay dark enough for text. */
+:root[data-sidebar='gradient'] .sidebar {
+  margin: 2px 6px 8px 8px;
+  padding: 2px 6px 8px 6px;
+  border-radius: var(--radius-l);
+  background:
+    radial-gradient(120% 60% at 0% 0%, color-mix(in oklab, var(--a1) 30%, transparent), transparent 70%),
+    radial-gradient(120% 60% at 100% 100%, color-mix(in oklab, var(--a3) 26%, transparent), transparent 70%),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--a1) 22%, var(--bg1)),
+      color-mix(in oklab, var(--a2) 22%, var(--bg1)) 55%,
+      color-mix(in oklab, var(--a3) 20%, var(--bg1))
+    );
+  border: 1px solid color-mix(in oklab, var(--a2) 24%, var(--border));
+  box-shadow: var(--shadow-card);
+}
+:root[data-mode='light'][data-sidebar='gradient'] .sidebar {
+  background:
+    radial-gradient(120% 60% at 0% 0%, color-mix(in oklab, var(--a1) 16%, transparent), transparent 70%),
+    radial-gradient(120% 60% at 100% 100%, color-mix(in oklab, var(--a3) 14%, transparent), transparent 70%),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--a1) 10%, var(--bg2)),
+      color-mix(in oklab, var(--a2) 10%, var(--bg2)) 55%,
+      color-mix(in oklab, var(--a3) 9%, var(--bg2))
+    );
+}
+:root[data-sidebar='gradient'] .side-resizer {
+  right: -7px;
+}
+:root[data-sidebar='gradient'] .row {
+  color: var(--text);
+}
+:root[data-sidebar='gradient'] .row:hover {
+  background: color-mix(in oklab, var(--text) 9%, transparent);
+}
+:root[data-sidebar='gradient'] .row.active {
+  background: color-mix(in oklab, var(--text) 13%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--text) 14%, transparent) inset, 0 4px 14px -6px rgb(0 0 0 / 0.4);
+}
+:root[data-mode='light'][data-sidebar='gradient'] .row.active {
+  background: color-mix(in oklab, white 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--a2) 22%, transparent) inset, 0 3px 10px -4px rgb(30 30 80 / 0.18);
+}
+:root[data-sidebar='gradient'] .side-label,
+:root[data-sidebar='gradient'] .nav-row.disabled {
+  color: color-mix(in oklab, var(--text) 55%, transparent);
+}
+:root[data-sidebar='gradient'] .note-icon {
+  color: color-mix(in oklab, var(--text) 60%, transparent);
+}
+:root[data-sidebar='gradient'] .side-foot {
+  border-top-color: color-mix(in oklab, var(--text) 12%, transparent);
+}
+:root[data-sidebar='gradient'] .library-chip,
+:root[data-sidebar='gradient'] .split-btn {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  border-color: color-mix(in oklab, var(--text) 12%, transparent);
+}
+
+/* Title bar */
+:root[data-titlebar='gradient'] .titlebar {
+  background:
+    linear-gradient(90deg,
+      color-mix(in oklab, var(--a1) 30%, var(--bg1)),
+      color-mix(in oklab, var(--a2) 26%, var(--bg1)) 50%,
+      color-mix(in oklab, var(--a3) 26%, var(--bg1)));
+  border-bottom: 1px solid color-mix(in oklab, var(--a2) 25%, var(--border));
+}
+:root[data-mode='light'][data-titlebar='gradient'] .titlebar {
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--a1) 14%, var(--bg2)),
+    color-mix(in oklab, var(--a2) 12%, var(--bg2)) 50%,
+    color-mix(in oklab, var(--a3) 12%, var(--bg2)));
+}
+:root[data-titlebar='gradient'] .search-pill {
+  background: color-mix(in oklab, var(--bg0) 45%, transparent);
+  color: color-mix(in oklab, var(--text) 60%, transparent);
+}
+:root[data-titlebar='gradient'] .titlebar .icon-btn,
+:root[data-titlebar='gradient'] .win-btn {
+  color: color-mix(in oklab, var(--text) 75%, transparent);
+}
+:root[data-titlebar='gradient'] .main {
+  padding-top: 6px;
+}
+
+/* Status bar */
+:root[data-status='gradient'] .statusbar {
+  margin: 0 8px 6px;
+  border-radius: 9px;
+  color: color-mix(in oklab, var(--text) 72%, transparent);
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--a1) 24%, var(--bg1)),
+    color-mix(in oklab, var(--a2) 20%, var(--bg1)) 50%,
+    color-mix(in oklab, var(--a3) 22%, var(--bg1)));
+  border: 1px solid color-mix(in oklab, var(--a2) 20%, var(--border));
+}
+:root[data-mode='light'][data-status='gradient'] .statusbar {
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--a1) 12%, var(--bg2)),
+    color-mix(in oklab, var(--a2) 10%, var(--bg2)) 50%,
+    color-mix(in oklab, var(--a3) 11%, var(--bg2)));
+}
+:root[data-status='gradient'] .sb-item + .sb-item {
+  border-left-color: color-mix(in oklab, var(--text) 14%, transparent);
+}
+:root[data-status='gradient'] .app:not(.no-status) {
+  grid-template-rows: 42px minmax(0, 1fr) 34px;
+}
+:root[data-status='gradient'] .workspace {
+  padding-bottom: 6px;
+}
+
+/* Pure black: drop the ambient glow behind plain surfaces. */
+:root[data-black='true'] .app {
+  background: #000;
+}
+
+/* ─────────────── Tab colours (Settings → Layout → Tab colours) ─────────────── */
+
+:root[data-tabcolor='background'] .tab.colored {
+  color: var(--text);
+  background: color-mix(in oklab, var(--tc) 17%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--tc) 22%, transparent) inset;
+}
+:root[data-tabcolor='background'] .tab.colored:hover {
+  background: color-mix(in oklab, var(--tc) 25%, transparent);
+}
+:root[data-tabcolor='background'] .tab.colored.active {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tc) 36%, var(--bg3)), color-mix(in oklab, var(--tc) 20%, var(--bg2)));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--tc) 55%, transparent) inset,
+    0 6px 18px -8px color-mix(in oklab, var(--tc) 70%, transparent);
+}
+:root[data-tabcolor='background'] .tab.colored.active::after {
+  background: var(--tc);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--tc) 80%, transparent);
+}
+:root[data-tabcolor='background'] .tab.colored .note-icon {
+  color: var(--tc) !important;
+}
+:root[data-tabcolor='icon'] .tab .note-icon {
+  width: 15px;
+  height: 15px;
+}

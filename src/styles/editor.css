@@ -1,0 +1,372 @@
+/* ───────────────────────── Rich editor ─────────────────────────
+   Paragraphs have no margins: Enter gives a new line, like Notepad++. */
+
+/* The editable area fills the card, so clicking anywhere below the text focuses it. */
+.pane-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.prose {
+  flex: 1 0 auto;
+  padding: 22px 34px 35vh;
+  outline: none;
+  font-family: var(--font-editor);
+  font-size: var(--editor-size);
+  line-height: var(--editor-leading);
+  color: var(--text);
+  caret-color: var(--a2);
+  user-select: text;
+  cursor: text;
+  word-wrap: break-word;
+  font-feature-settings: 'cv11', 'ss01', 'ss03', 'calt';
+}
+.prose:focus,
+.prose:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.prose p {
+  margin: 0;
+}
+
+.prose h1,
+.prose h2,
+.prose h3 {
+  margin: 0.9em 0 0.3em;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose h1 {
+  font-size: 1.75em;
+  font-weight: 750;
+}
+.prose h2 {
+  font-size: 1.36em;
+  font-weight: 680;
+}
+.prose h3 {
+  font-size: 1.12em;
+  font-weight: 650;
+  color: color-mix(in oklab, var(--text) 92%, var(--a2));
+}
+
+.prose strong {
+  font-weight: 680;
+}
+
+.prose a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--link) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.prose a:hover {
+  text-decoration-color: var(--link);
+}
+
+/* Lists */
+.prose ul,
+.prose ol {
+  margin: 0.1em 0;
+  padding-left: 1.6em;
+}
+.prose li > p {
+  margin: 0;
+}
+.prose ul li::marker {
+  color: var(--a2);
+}
+.prose ol li::marker {
+  color: var(--a1);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Checklists */
+.prose ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.15em;
+}
+.prose ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+.prose ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: calc((1lh - 17px) / 2);
+  user-select: none;
+}
+.prose ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.prose ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  display: block;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border-radius: 5px;
+  border: 1.5px solid color-mix(in oklab, var(--text) 32%, transparent);
+  background: color-mix(in oklab, var(--text) 3%, transparent);
+  cursor: pointer;
+  transition: background 140ms, border-color 140ms, box-shadow 140ms;
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:hover {
+  border-color: var(--a2);
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:checked {
+  border-color: transparent;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6L12 5.4' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 13px no-repeat,
+    var(--grad-diag);
+  box-shadow: 0 2px 10px -2px color-mix(in oklab, var(--a2) 70%, transparent);
+}
+.prose li[data-checked='true'] > div {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--faint) 70%, transparent);
+}
+
+/* Quotes, code, rules */
+.prose blockquote {
+  position: relative;
+  margin: 0.4em 0;
+  padding: 0.15em 0 0.15em 1.05em;
+  color: var(--muted);
+}
+.prose blockquote::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.15em;
+  bottom: 0.15em;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--grad-v);
+}
+
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.12em 0.4em;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: color-mix(in oklab, var(--a3) 60%, var(--text));
+}
+.prose pre {
+  margin: 0.5em 0;
+  padding: 0.85em 1.05em;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--bg0) 75%, var(--bg2));
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.prose pre code {
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+}
+
+.prose hr {
+  height: 1px;
+  margin: 1.1em 0;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--border-strong) 20%, var(--border-strong) 80%, transparent);
+}
+.prose hr.ProseMirror-selectednode {
+  background: var(--grad);
+}
+
+.prose mark {
+  background-color: var(--mark);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 0.1em;
+  box-decoration-break: clone;
+}
+
+/* Images */
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.55);
+}
+.prose [data-resize-container] {
+  margin: 0.45em 0;
+  max-width: 100%;
+  width: fit-content;
+}
+.prose [data-resize-wrapper] {
+  max-width: 100%;
+}
+.prose [data-resize-handle] {
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.prose [data-resize-container]:hover [data-resize-handle],
+.prose [data-resize-container][data-resize-state='true'] [data-resize-handle],
+.prose .ProseMirror-selectednode [data-resize-handle] {
+  opacity: 1;
+}
+.prose [data-resize-handle='left'],
+.prose [data-resize-handle='right'] {
+  top: 50% !important;
+  width: 6px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 6px;
+  background: var(--grad-v);
+  box-shadow: 0 0 0 2px var(--bg2), 0 2px 10px rgb(0 0 0 / 0.4);
+  cursor: ew-resize;
+}
+.prose [data-resize-handle='left'] {
+  left: -3px !important;
+}
+.prose [data-resize-handle='right'] {
+  right: -3px !important;
+}
+.prose [data-resize-handle='bottom-right'] {
+  right: -5px !important;
+  bottom: -5px !important;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--a3);
+  box-shadow: 0 0 0 2px var(--bg2);
+  cursor: nwse-resize;
+}
+.prose .ProseMirror-selectednode img,
+.prose img.ProseMirror-selectednode {
+  outline: 2px solid var(--a2);
+  outline-offset: 3px;
+}
+
+/* Tables */
+.prose .tableWrapper {
+  margin: 0.6em 0;
+  overflow-x: auto;
+}
+.prose table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  min-width: 50%;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.prose th,
+.prose td {
+  position: relative;
+  min-width: 4em;
+  padding: 0.4em 0.7em;
+  vertical-align: top;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.prose tr > :last-child {
+  border-right: 0;
+}
+.prose tr:last-child > * {
+  border-bottom: 0;
+}
+.prose th {
+  font-weight: 650;
+  text-align: left;
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+}
+.prose .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+.prose .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--a2);
+  pointer-events: none;
+}
+.prose.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Placeholder */
+.prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+/* Gap cursor & drop cursor */
+.prose .ProseMirror-gapcursor::after {
+  border-top-color: var(--a2);
+}
+
+/* Hex colour swatches */
+.hex-swatch {
+  display: inline-block;
+  width: 0.78em;
+  height: 0.78em;
+  margin-right: 0.32em;
+  vertical-align: -0.06em;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--text) 28%, transparent),
+    0 0 10px color-mix(in oklab, var(--swatch) 55%, transparent);
+  cursor: pointer;
+  transition: transform 120ms;
+}
+.hex-swatch:hover {
+  transform: scale(1.3);
+}
+
+/* ───────────────────────── Plain editor ───────────────────────── */
+
+.plain-pane {
+  overflow: hidden;
+}
+.plain-editor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 20px 30px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.65;
+  tab-size: 4;
+  caret-color: var(--a2);
+  user-select: text;
+  white-space: pre-wrap;
+}
+.plain-editor::placeholder {
+  color: var(--faint);
+}

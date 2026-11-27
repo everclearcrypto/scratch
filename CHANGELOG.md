@@ -1,0 +1,28 @@
+# Changelog
+
+## 0.2.0 — 2026-11-26
+
+Library, search and version history. Opening this version upgrades the database (schema 2); a copy of the old one is kept as `notes.pre-v2.bak`.
+
+- **Save to Library** (Ctrl+S) with optional title and tags; *Save & close*. Status chip in the status bar.
+- Sidebar: Inbox (closed scratchpads), Library, Recently closed, Tags, Archive, Trash, with counts.
+- Library view: filter, sort, tag filters with All/Any, rich/plain and has-images filters, multi-select bulk actions.
+- Tags: autocomplete, colours, rename (renaming onto an existing tag merges), delete without touching notes; tag strip on tagged notes.
+- **Search** (Ctrl+Shift+F): full-text over titles, text and tags, word prefixes, highlighted matches, optional Archive/Trash; opening a result selects the match.
+- **Archive** and **Trash** with one-click Undo, restore to where the note came from, Delete forever and Empty Trash (both confirmed), optional auto-delete after 30/60/90 days (off by default).
+- **Version history** (Ctrl+Shift+H or toolbar clock): automatic snapshots after a break, every 10 minutes while editing and before big deletions; tiered retention; *Save version now* and named versions; preview and line-by-line compare; **Restore as new note** or **Replace current** (snapshots first; Ctrl+Z undoes).
+- Undo depth raised to 1,000 steps.
+- Fixed: reopening version history could not re-select the same version.
+
+## 0.1.0 — 2026-11-26
+
+First usable build.
+
+- Tabs and sidebar list of open notes, in sync; drag to reorder, pin, colour, rename, middle-click close, double-click empty space for a new note.
+- Rich-text editor with Markdown shortcuts, checklists, tables, colours, highlights, links, code; plain-text notes.
+- Screenshots and image files paste/drop straight in, stored once as files, resizable.
+- Local SQLite storage with autosave, crash safety, session and window restore, recently closed (Ctrl+Shift+T), automatic revision snapshots.
+- Save a copy as .txt, .md (with images) or self-contained .html; open .txt/.md as notes; Notepad++ session import.
+- Settings: 9 themes × dark/light, accent gradients, gradient/plain sidebar, title bar and status bar, pure black, tinted or icon tab colours, show/hide tab bar, sidebar, toolbar and status bar, default note type, text size.
+- Hex colour swatches with click-to-copy.
+- Quick switcher (Ctrl+P) over all notes.

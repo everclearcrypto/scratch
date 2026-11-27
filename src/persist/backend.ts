@@ -1,0 +1,124 @@
+import type { NoteFormat, NoteStatus, TabColor } from '../types';
+
+// Typed bridge to the Rust commands in src-tauri/src. Only used inside the
+// desktop app; the browser preview never calls these.
+
+export interface NoteRow {
+  id: string;
+  title: string | null;
+  untitledNumber: number;
+  format: NoteFormat;
+  plainText: string;
+  status: NoteStatus;
+  pinned: boolean;
+  color: TabColor | null;
+  createdAt: number;
+  updatedAt: number;
+  openedAt: number;
+  trashedAt: number | null;
+  prevStatus: NoteStatus | null;
+  hasImages: boolean;
+  tags: string[];
+}
+
+export interface NoteSave extends Omit<NoteRow, 'hasImages'> {
+  /** null = content unchanged/not loaded; keep what is stored. */
+  content: string | null;
+  hasImages: boolean;
+  searchTitle: string;
+}
+
+export interface RevisionMeta {
+  id: number;
+  createdAt: number;
+  reason: 'auto' | 'large-change' | 'before-restore' | 'manual';
+  label: string | null;
+  title: string | null;
+  format: NoteFormat;
+  chars: number;
+  preview: string;
+}
+
+export interface Revision {
+  id: number;
+  noteId: string;
+  createdAt: number;
+  title: string | null;
+  format: NoteFormat;
+  content: string;
+  plainText: string;
+}
+
+export interface TagInfo {
+  name: string;
+  color: TabColor | null;
+  count: number;
+}
+
+export interface SearchHit {
+  id: string;
+  /** Matches are wrapped in \u0001 … \u0002. */
+  snippet: string;
+}
+
+export interface NppTab {
+  title: string;
+  ext: string;
+  text: string;
+  source: string;
+  unsaved: boolean;
+}
+
+export interface OpenedFile {
+  name: string;
+  ext: string;
+  text: string;
+}
+
+export interface ExportPayload {
+  suggestedName: string;
+  defaultExt: 'txt' | 'md' | 'html';
+  txt: string;
+  md: string;
+  html: string;
+  attachments: string[];
+}
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const core = await import('@tauri-apps/api/core');
+  return core.invoke<T>(cmd, args);
+}
+
+export const backend = {
+  loadIndex: () => invoke<NoteRow[]>('load_index'),
+  loadContents: (ids: string[]) => invoke<Record<string, string>>('load_contents', { ids }),
+  saveNotes: (notes: NoteSave[]) => invoke<void>('save_notes', { notes }),
+  deleteNotes: (ids: string[]) => invoke<void>('delete_notes', { ids }),
+  getKv: (key: string) => invoke<string | null>('get_kv', { key }),
+  setKv: (key: string, value: string) => invoke<void>('set_kv', { key, value }),
+
+  listRevisions: (noteId: string) => invoke<RevisionMeta[]>('list_revisions', { noteId }),
+  getRevision: (id: number) => invoke<Revision | null>('get_revision', { id }),
+  snapshotNote: (noteId: string, reason: 'manual' | 'before-restore', label?: string) =>
+    invoke<number | null>('snapshot_note', { noteId, reason, label: label ?? null }),
+  labelRevision: (id: number, label: string | null) => invoke<void>('label_revision', { id, label }),
+
+  listTags: () => invoke<TagInfo[]>('list_tags'),
+  setTagColor: (name: string, color: TabColor | null) => invoke<void>('set_tag_color', { name, color }),
+  renameTag: (from: string, to: string) => invoke<void>('rename_tag', { from, to }),
+  deleteTag: (name: string) => invoke<void>('delete_tag', { name }),
+
+  searchNotes: (query: string, includeArchived: boolean, includeTrashed: boolean) =>
+    invoke<SearchHit[]>('search_notes', { query, includeArchived, includeTrashed }),
+  expiredTrash: (days: number) => invoke<string[]>('expired_trash', { days }),
+
+  async saveAttachment(bytes: Uint8Array, ext: string): Promise<string> {
+    const core = await import('@tauri-apps/api/core');
+    return core.invoke<string>('save_attachment', bytes, { headers: { 'x-ext': ext } });
+  },
+  exportNote: (payload: ExportPayload) => invoke<string | null>('export_note', { payload }),
+  openTextFiles: () => invoke<OpenedFile[]>('open_text_files'),
+  scanNotepadpp: () => invoke<NppTab[] | null>('scan_notepadpp'),
+  dataInfo: () => invoke<{ dataDir: string; libraryDir: string }>('data_info'),
+  openDataDir: () => invoke<void>('open_data_dir'),
+};
