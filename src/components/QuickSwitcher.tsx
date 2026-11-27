@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Search } from 'lucide-react';
 import { useStore } from '../state/store';
-import { displayTitle } from '../lib/notes';
+import { displayTitle, haystack } from '../lib/notes';
 import { NoteIcon } from './NoteIcon';
 import { useUi } from './uiStore';
 
@@ -24,16 +24,18 @@ export function QuickSwitcher() {
   }, [open]);
 
   const results = useMemo(() => {
-    const ids = [...openIds, ...Object.keys(notes).filter((id) => !openIds.includes(id) && notes[id].status !== 'trashed')];
+    const openSet = new Set(openIds);
+    const ids = [...openIds, ...Object.keys(notes).filter((id) => !openSet.has(id) && notes[id].status !== 'trashed')];
     const needle = q.trim().toLowerCase();
     return ids
       .map((id) => notes[id])
       .filter(Boolean)
+      .filter((n) => !needle || haystack(n).includes(needle)) // cheap pre-filter (cached text)
       .map((n) => {
         const title = displayTitle(n);
         if (!needle) return { n, title, snippet: '', score: 0 };
         const t = title.toLowerCase().indexOf(needle);
-        const b = n.plain.toLowerCase().indexOf(needle);
+        const b = t >= 0 ? -1 : n.plain.toLowerCase().indexOf(needle);
         if (t < 0 && b < 0) return null;
         const snippet = b >= 0 && t < 0 ? n.plain.slice(Math.max(0, b - 30), b + needle.length + 50).replace(/\n+/g, ' · ').replace(/\s+/g, ' ') : '';
         return { n, title, snippet, score: t >= 0 ? (t === 0 ? 0 : 1) : 2 };

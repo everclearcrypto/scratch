@@ -2,9 +2,11 @@ import { useMemo, useRef } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Library, Pencil, Pin, Plus, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
+import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Layers, Library, Pencil, Pin, Plus, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
 import { createLibrary, renameLibrary, switchLibrary, useLibraries } from '../state/libraries';
 import { useSync } from '../persist/sync';
+import { deleteCollection, renameCollection, useCollections } from '../state/collections';
+import { describeFilter, filterNotes } from '../lib/collections';
 import { openDaily } from '../lib/daily';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
@@ -86,7 +88,7 @@ function useCounts(): Record<BrowserView, number> {
   const openIds = useStore((s) => s.openIds);
   const closed = useStore((s) => s.closedStack);
   return useMemo(() => {
-    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0 };
+    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0, collection: 0 };
     const open = new Set(openIds);
     const tags = new Set<string>();
     for (const n of Object.values(notes)) {
@@ -101,6 +103,49 @@ function useCounts(): Record<BrowserView, number> {
     c.tags = tags.size;
     return c;
   }, [notes, openIds, closed]);
+}
+
+/** Saved Smart Collections, with live counts. Right-click to rename or delete. */
+function CollectionRows() {
+  const list = useCollections((c) => c.list);
+  const notes = useStore((s) => s.notes);
+  const view = useUi((s) => s.view);
+  const viewTag = useUi((s) => s.viewTag);
+  const showMenu = useMenu((s) => s.show);
+  const counts = useMemo(() => {
+    const all = Object.values(notes);
+    return Object.fromEntries(list.map((c) => [c.id, filterNotes(all, c.filter).length]));
+  }, [list, notes]);
+  if (!list.length) return null;
+  return (
+    <>
+      <div className="side-subhead">Collections</div>
+      {list.map((c) => (
+        <button
+          key={c.id}
+          className={`nav-row${view === 'collection' && viewTag === c.id ? ' active' : ''}`}
+          title={describeFilter(c.filter)}
+          onClick={() => useUi.getState().setView(view === 'collection' && viewTag === c.id ? null : 'collection', c.id)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            showMenu(e.clientX, e.clientY, [
+              {
+                label: 'Rename…',
+                icon: <Pencil size={15} />,
+                onSelect: () =>
+                  useUi.getState().askText({ title: 'Rename collection', label: 'Name', initial: c.name, confirmLabel: 'Rename', onSubmit: (n) => void renameCollection(c.id, n) }),
+              },
+              { label: 'Delete collection', icon: <Trash2 size={15} />, danger: true, onSelect: () => void deleteCollection(c.id) },
+            ]);
+          }}
+        >
+          <Layers size={15} />
+          <span>{c.name}</span>
+          {counts[c.id] > 0 && <span className="nav-count">{counts[c.id]}</span>}
+        </button>
+      ))}
+    </>
+  );
 }
 
 /** Active library; click to switch, create or rename libraries. */
@@ -229,6 +274,7 @@ export function Sidebar() {
             {counts[v] > 0 && <span className="nav-count">{counts[v]}</span>}
           </button>
         ))}
+        <CollectionRows />
       </div>
 
       <div className="side-foot">

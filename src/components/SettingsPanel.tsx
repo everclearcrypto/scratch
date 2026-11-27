@@ -9,6 +9,8 @@ import { useUi } from './uiStore';
 import { BackupSection, CleanupSection, ExportSection } from './DataSections';
 import { SystemSection } from './SystemSection';
 import { SyncSection } from './SyncSection';
+import { TemplatesList } from './TemplatesList';
+import { CustomColors } from './CustomColors';
 import { useLibraries } from '../state/libraries';
 
 function Thumb({ p }: { p: Palette }) {
@@ -148,6 +150,8 @@ export function SettingsPanel() {
                 ))}
               </div>
 
+              <CustomColors />
+
               <div className="sheet-label">Surfaces</div>
               <SurfaceRow label="Sidebar" value={s.sidebarStyle} onChange={(v) => set({ sidebarStyle: v })} />
               <SurfaceRow label="Title bar" value={s.titlebarStyle} onChange={(v) => set({ titlebarStyle: v })} />
@@ -215,6 +219,7 @@ export function SettingsPanel() {
                   options={[{ id: '2', label: '2' }, { id: '4', label: '4' }, { id: '8', label: '8' }]}
                 />
               </div>
+              <TemplatesList />
               <div className="sheet-label">Text size</div>
               <div className="setting-row">
                 <input

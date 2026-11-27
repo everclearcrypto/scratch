@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 — 2026-11-27
+
+Polish.
+
+- **Command palette** (**Ctrl+Shift+P** or **Ctrl+K**): run anything by typing part of its name: new notes, templates, views, this-note actions, themes and light/dark, layout toggles, sync, backup, switch library. Accents don't matter ("rose" finds Rosé Pine).
+- **Smart collections**: in the Library, filter by tags, type, images or text, then *Save as collection*. Collections sit in the sidebar with a live count and update as notes change. Rename or delete from their right-click menu.
+- **Nested tags**: name a tag `FFXIV/Dyes` and filtering by `FFXIV` includes it. The Tags view shows the hierarchy.
+- **Templates**: right-click a tab → *Save as template*, then create notes from the **+** menu next to the tabs or the palette. `{{date}}`, `{{time}}` and `{{weekday}}` are filled in using your timestamp formats. Manage them in Settings → Editor.
+- **Split view**: right-click a tab → *Open in split view* to edit two notes side by side. Swap them or close the split from its header.
+- **Custom colours**: Settings → Appearance → Custom colours fine-tunes the gradient, window, sidebar, page and text colours of the current theme, kept separately for dark and light, with a one-click reset.
+- **Faster with big libraries** (2,000 notes, 50 images, 40 open tabs): opening the Library went from 496 ms to 231 ms and filtering while you type from 242 ms to 50 ms. Long lists render in chunks as you scroll.
+- Toolbars that don't fit (split view, portrait windows) scroll sideways with the mouse wheel.
+
 ## 0.6.0 — 2026-11-27
 
 Sync and separate libraries. Database schema 4 (adds sync clocks; previous file kept as `notes.pre-v4.bak`).

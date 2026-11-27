@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts';
+export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts' | 'collection';
 
 export interface ConfirmRequest {
   title: string;
@@ -39,6 +39,9 @@ export const useUi = create<{
   prompt: PromptRequest | null;
   /** Conflict copy being compared with its original. */
   compareId: string | null;
+  paletteOpen: boolean;
+  /** Note shown on the right in split view. */
+  splitId: string | null;
   /** Image shown full size. */
   lightbox: string | null;
   setSettings: (open: boolean) => void;
@@ -51,6 +54,8 @@ export const useUi = create<{
   ask: (req: ConfirmRequest | null) => void;
   askText: (req: PromptRequest | null) => void;
   setCompare: (id: string | null) => void;
+  setPalette: (open: boolean) => void;
+  setSplit: (id: string | null) => void;
   setLightbox: (src: string | null) => void;
 }>((set) => ({
   settingsOpen: false,
@@ -63,6 +68,8 @@ export const useUi = create<{
   confirm: null,
   prompt: null,
   compareId: null,
+  paletteOpen: false,
+  splitId: null,
   lightbox: null,
   setSettings: (open) => set({ settingsOpen: open }),
   setImport: (open) => set({ importOpen: open }),
@@ -74,5 +81,7 @@ export const useUi = create<{
   ask: (req) => set({ confirm: req }),
   askText: (req) => set({ prompt: req }),
   setCompare: (id) => set({ compareId: id }),
+  setPalette: (open) => set({ paletteOpen: open }),
+  setSplit: (id) => set({ splitId: id }),
   setLightbox: (src) => set({ lightbox: src }),
 }));

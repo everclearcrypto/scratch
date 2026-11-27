@@ -51,6 +51,8 @@ async function start() {
       <App />
     </React.StrictMode>,
   );
+  // Startup timing (inspected by the performance script).
+  requestAnimationFrame(() => performance.mark('scratch-ready'));
 }
 
 void start();

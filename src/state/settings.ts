@@ -43,6 +43,8 @@ export interface Settings {
   captureShortcut: string;
   dateFormat: DateFormat;
   timeFormat: TimeFormat;
+  /** Per-mode colour overrides on top of the theme (Settings → Appearance → Custom colours). */
+  customColors: { dark?: Partial<Palette>; light?: Partial<Palette> };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -76,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   captureShortcut: 'Ctrl+Shift+Space',
   dateFormat: 'long',
   timeFormat: '12',
+  customColors: {},
 };
 
 const LOCAL_KEY = 'scratch.settings';
@@ -108,6 +111,7 @@ export function applySettings(s: Settings) {
     const stops = mode === 'light' ? preset.stops.map((c) => darken(c, 0.28)) : preset.stops;
     [p.a1, p.a2, p.a3] = stops;
   }
+  Object.assign(p, s.customColors?.[mode] ?? {});
   if (mode === 'dark' && s.pureBlack) {
     Object.assign(p, { bg0: '#000000', bg1: '#050506', bg2: '#0a0a0d', bg3: '#16161b' });
   }

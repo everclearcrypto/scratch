@@ -18,15 +18,19 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Phase 6 — Sync & libraries.** Per-device sync files with hybrid clocks, per-field-group merge, three-way content merge with deterministic conflict copies, tombstones with rescue of later edits, attachment sync with hash checks, folder and Google Drive providers, stale-save protection, separate libraries with per-library sync (new libraries local-only), conflict UI. Google Drive needs a real-account check (see GOOGLE_DRIVE_SETUP.md).
 
+- **Phase 7 — Polish.** Command palette, smart collections, nested tags, templates with date placeholders, split view, custom theme colours, performance pass with 2,000 notes (`scripts/perf.mjs`), one-command regression run (`scripts/e2e-all.ps1`).
+
 ## Next
 
-### Phase 7 — Polish
-Command palette, split panes, templates, custom themes, performance passes with 1,000+ notes.
+- **Owner check-in:** set up Google Drive sync on Odin and Bahamut with a real account (GOOGLE_DRIVE_SETUP.md).
+- **Auto-update** (needs a decision: Tauri updater signing key and where releases are hosted, e.g. GitHub Releases).
+- **Code signing** (needs a decision: certificate or Azure Trusted Signing; without it SmartScreen warns on first install).
+- **Mobile companion** (reads/writes the same Google Drive sync files).
+- Proper "copy image" action in the image menu.
 
 ## Known limitations
 
 - Hovering the custom maximise button doesn't show Windows 11 snap layouts (Win+Z works).
-- Plain-text notes use a basic text box until CodeMirror lands.
 - Undo history lives in the editor: it survives switching between the 8 most recently used notes, not a restart. Version history covers longer spans.
-- Smart Collections and nested tags are not built (deferred).
 - Copying an image out of a note to another app copies only what the browser engine provides; a proper "copy image" action is planned.
+- Split view shows one extra note; the formatting toolbar follows the left note.

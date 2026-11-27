@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { FileType2, FileUp, Import, StickyNote } from 'lucide-react';
+import { ArrowLeftRight, FileType2, FileUp, Import, StickyNote, X } from 'lucide-react';
+import { NoteIcon } from './NoteIcon';
+import { displayTitle } from '../lib/notes';
+import type { Note } from '../types';
 import { useStore } from '../state/store';
 import { useSettings } from '../state/settings';
 import { useEditors } from '../editor/editorRegistry';
@@ -54,6 +57,40 @@ function EmptyState() {
   );
 }
 
+/** Right-hand note in split view. Editable; the toolbar stays with the left note. */
+function SplitCard({ note }: { note: Note }) {
+  return (
+    <div className="editor-card split-card">
+      <div className="split-head">
+        <NoteIcon note={note} size={14} />
+        <span className="split-title">{displayTitle(note)}</span>
+        <span className="grow" />
+        <button
+          className="icon-btn small"
+          title="Make this the main note"
+          onClick={() => {
+            const cur = useStore.getState().activeId;
+            useStore.getState().activate(note.id);
+            useUi.getState().setSplit(cur && cur !== note.id ? cur : null);
+          }}
+        >
+          <ArrowLeftRight size={14} />
+        </button>
+        <button className="icon-btn small" title="Close split view" onClick={() => useUi.getState().setSplit(null)}>
+          <X size={14} />
+        </button>
+      </div>
+      <div className="panes">
+        {note.format === 'plain' ? (
+          <PlainPane key={`split-${note.id}`} noteId={note.id} active secondary />
+        ) : (
+          <EditorPane key={`split-${note.id}`} noteId={note.id} active secondary />
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Workspace() {
   const openIds = useStore((s) => s.openIds);
   const activeId = useStore((s) => s.activeId);
@@ -64,6 +101,14 @@ export function Workspace() {
   const showToolbar = useSettings((s) => s.showToolbar);
   const view = useUi((s) => s.view);
   const lru = useRef<string[]>([]);
+  const splitId = useUi((s) => s.splitId);
+  const splitNote = useStore((s) => (splitId ? s.notes[splitId] : undefined));
+
+  // Split view closes when its note is closed or becomes the main note.
+  useEffect(() => {
+    if (splitId && (splitId === activeId || !openIds.includes(splitId))) useUi.getState().setSplit(null);
+    else if (splitNote && !splitNote.loaded) void ensureLoaded(splitNote.id);
+  }, [splitId, activeId, openIds, splitNote]);
 
   // Closed notes load their content on first open.
   useEffect(() => {
@@ -95,7 +140,8 @@ export function Workspace() {
         !view && <EmptyState />
       ) : (
         // Hidden (not unmounted) while a list view is open, so editors keep their undo history.
-        <div className="editor-card" hidden={!!view}>
+        <div className="cards" hidden={!!view}>
+        <div className="editor-card">
           {showToolbar &&
             (activeNote?.format === 'rich' && activeEditor && !activeEditor.isDestroyed ? (
               <Toolbar editor={activeEditor} />
@@ -127,6 +173,8 @@ export function Workspace() {
                 ),
               )}
           </div>
+        </div>
+        {splitNote?.loaded && <SplitCard note={splitNote} />}
         </div>
       )}
     </section>

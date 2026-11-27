@@ -10,7 +10,7 @@ import { attachFiles } from '../lib/actions';
 import { insertTimestamp } from '../lib/daily';
 import { timestamp } from '../lib/time';
 import { useSettings } from '../state/settings';
-import { NoteTypeSwitch } from './PlainToolbar';
+import { NoteTypeSwitch, wheelScrollsX } from './PlainToolbar';
 import { useUi } from './uiStore';
 import { useStore } from '../state/store';
 
@@ -85,7 +85,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
   const blockLabel = st.h ? `Heading ${st.h}` : st.codeBlock ? 'Code' : 'Text';
 
   return (
-    <div className="toolbar" role="toolbar" aria-label="Formatting">
+    <div className="toolbar" role="toolbar" aria-label="Formatting" onWheel={wheelScrollsX}>
       <Btn title="Undo (Ctrl+Z)" onClick={() => c().undo().run()} disabled={!st.canUndo}><Undo2 size={I} /></Btn>
       <Btn title="Redo (Ctrl+Y)" onClick={() => c().redo().run()} disabled={!st.canRedo}><Redo2 size={I} /></Btn>
       <span className="tb-sep" />

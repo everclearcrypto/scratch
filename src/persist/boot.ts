@@ -9,6 +9,8 @@ import { startSystem } from './system';
 import { startBackups } from './backups';
 import { startSync } from './sync';
 import { loadLibraries } from '../state/libraries';
+import { loadCollections } from '../state/collections';
+import { loadTemplates } from '../state/templates';
 
 export function rowToNote(r: NoteRow, content: string | undefined): Note {
   const base: Note = {
@@ -48,6 +50,8 @@ export async function boot() {
   }
 
   await loadLibraries();
+  await loadCollections();
+  await loadTemplates();
   const [rows, wsRaw] = await Promise.all([backend.loadIndex(), backend.getKv('workspace')]);
   let ws: Partial<Workspace> = {};
   try {

@@ -12,13 +12,15 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Find & Replace (regex supported), file attachments, copy as Markdown / formatted / plain.
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
-- Library with tags, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
+- Library with tags (nest them like `FFXIV/Dyes`), saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
+- Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
+- Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
 - Backups (automatic, verified), restore, and export of everything as plain files.
 - Quick capture from anywhere (Ctrl+Shift+Space), tray icon, start with Windows, today's scratchpad, timestamps.
 - Save a copy of any note as `.txt`, `.md` (images saved next to it) or a self-contained `.html` page.
 - Open `.txt` / `.md` files as notes; one-click import of your open Notepad++ tabs.
-- Nine themes in dark and light, accent gradients, gradient or plain sidebar / title bar / status bar, pure-black mode.
+- Nine themes in dark and light, accent gradients, custom colours, gradient or plain sidebar / title bar / status bar, pure-black mode.
 - Hex colour codes show a swatch; click it to copy the code.
 
 ## Install
@@ -46,6 +48,7 @@ Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md
 | Ctrl+W | Close note (kept in Recently closed) |
 | Ctrl+Shift+T | Reopen last closed note |
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1…9 | Switch notes |
+| Ctrl+Shift+P or Ctrl+K | Command palette: run any action by name |
 | Ctrl+P | Jump to any note by title or text |
 | Ctrl+O | Open .txt / .md files as notes |
 | Ctrl+Shift+Space (anywhere) | Quick capture |

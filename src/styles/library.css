@@ -1094,3 +1094,104 @@ code.inline {
 button.sb-item:hover {
   background: var(--hover);
 }
+
+/* ───────────────────────── Phase 7 ───────────────────────── */
+.pal-group {
+  flex: none;
+  width: 78px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.palette .switcher-row kbd {
+  flex: none;
+}
+.side-subhead {
+  margin: 8px 0 2px;
+  padding: 0 11px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.browser-sub {
+  font-size: 12px;
+  color: var(--faint);
+}
+.tag-chip.plain {
+  --tc: var(--faint);
+}
+.tag-parent {
+  color: var(--faint);
+  font-weight: 450;
+}
+.cards {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+.cards[hidden] {
+  display: none;
+}
+.cards > .editor-card {
+  flex: 1;
+  min-width: 0;
+}
+.split-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--text) 2.5%, transparent), transparent);
+  flex: none;
+}
+.split-title {
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-btn {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent-text);
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.color-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.color-cell.changed {
+  border-color: color-mix(in oklab, var(--a2) 45%, var(--border));
+  color: var(--text);
+}
+.color-cell input {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}

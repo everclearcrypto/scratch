@@ -50,7 +50,8 @@ function carryImages(view: EditorView): boolean {
   return false;
 }
 
-export function EditorPane({ noteId, active }: { noteId: string; active: boolean }) {
+/** secondary = the right-hand note in split view: editable, but not the toolbar's target. */
+export function EditorPane({ noteId, active, secondary = false }: { noteId: string; active: boolean; secondary?: boolean }) {
   const updateRich = useStore((s) => s.updateRich);
   const showToast = useStore((s) => s.showToast);
   const register = useEditors((s) => s.register);
@@ -76,7 +77,7 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
     {
       extensions,
       content: useStore.getState().notes[noteId]?.rich ?? '',
-      autofocus: active ? 'end' : false,
+      autofocus: active && !secondary ? 'end' : false,
       enableInputRules: markdownShortcuts,
       editorProps: {
         attributes: { class: 'prose', spellcheck: String(useSettings.getState().spellcheck) },
@@ -192,9 +193,10 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
   );
 
   useEffect(() => {
-    register(noteId, editor);
-    registerFlusher(noteId, () => flush.current());
-    registerFindTarget(
+    const key = secondary ? `${noteId}#split` : noteId;
+    if (!secondary) register(noteId, editor);
+    registerFlusher(key, () => flush.current());
+    if (!secondary) registerFindTarget(
       noteId,
       editor && {
         setQuery: (q) => richFind.setQuery(editor.view, q),
@@ -206,11 +208,11 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
       },
     );
     return () => {
-      register(noteId, null);
-      registerFlusher(noteId, null);
-      registerFindTarget(noteId, null);
+      if (!secondary) register(noteId, null);
+      registerFlusher(key, null);
+      if (!secondary) registerFindTarget(noteId, null);
     };
-  }, [editor, noteId, register]);
+  }, [editor, noteId, register, secondary]);
 
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dom.setAttribute('spellcheck', String(spellcheck));
@@ -229,7 +231,7 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
   const reveal = useStore((s) => (s.reveal?.id === noteId ? s.reveal.term : null));
 
   useEffect(() => {
-    if (!active || !editor || editor.isDestroyed) return;
+    if (!active || secondary || !editor || editor.isDestroyed) return;
     requestAnimationFrame(() => {
       if (editor.isDestroyed) return;
       if (reveal) {

@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CalendarDays, ChevronDown, ClipboardPaste, FileType2, Pin, Plus, StickyNote, X } from 'lucide-react';
+import { LayoutTemplate, CalendarDays, ChevronDown, ClipboardPaste, FileType2, Pin, Plus, StickyNote, X } from 'lucide-react';
 import { newNoteFromClipboard, openDaily } from '../lib/daily';
+import { newFromTemplate, useTemplates } from '../state/templates';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
 import { useMenu } from './ContextMenu';
@@ -102,12 +103,14 @@ export function NewNoteButton({ compact }: { compact?: boolean }) {
         title="New note options"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          showMenu(r.left - 150, r.bottom + 6, [
+          showMenu(r.left - 190, r.bottom + 6, [
             { label: 'Rich text note', icon: <StickyNote size={15} />, shortcut: 'Ctrl+N', onSelect: () => newNote('rich') },
             { label: 'Plain text note', icon: <FileType2 size={15} />, shortcut: 'Ctrl+Shift+N', onSelect: () => newNote('plain') },
             { kind: 'sep' },
             { label: 'Note from clipboard', icon: <ClipboardPaste size={15} />, onSelect: () => void newNoteFromClipboard() },
             { label: "Today's scratchpad", icon: <CalendarDays size={15} />, shortcut: 'Ctrl+Shift+D', onSelect: () => void openDaily() },
+            ...(useTemplates.getState().list.length ? [{ kind: 'sep' as const }] : []),
+            ...useTemplates.getState().list.map((t) => ({ label: t.name, icon: <LayoutTemplate size={15} />, onSelect: () => newFromTemplate(t.id) })),
           ]);
         }}
       >

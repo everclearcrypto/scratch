@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Archive, ArchiveRestore, BookMarked, Clock, GitCompare, History, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
+  Archive, ArchiveRestore, BookMarked, Clock, GitCompare, History, Layers, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
 } from 'lucide-react';
 import { useStore } from '../state/store';
-import { displayTitle, hasImage } from '../lib/notes';
+import { displayTitle, haystack } from '../lib/notes';
+import { EMPTY_FILTER, describeFilter, filterNotes, isFilterActive, type NoteFilter } from '../lib/collections';
+import { saveCollection, updateCollection, useCollections } from '../state/collections';
 import { isTauri } from '../lib/platform';
 import { backend } from '../persist/backend';
 import type { Note, TabColor } from '../types';
@@ -20,6 +22,7 @@ const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string 
   archive: { title: 'Archive', icon: <Archive size={18} />, empty: 'Archived notes are out of the way but still searchable and restorable.' },
   trash: { title: 'Trash', icon: <Trash2 size={18} />, empty: 'Trash is empty.' },
   search: { title: 'Search', icon: <Search size={18} />, empty: 'Type to search every note: titles, text and tags.' },
+  collection: { title: 'Collection', icon: <Layers size={18} />, empty: 'No notes match this collection right now.' },
   conflicts: {
     title: 'Conflicts',
     icon: <GitCompare size={18} />,
@@ -28,6 +31,9 @@ const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string 
 };
 
 type Sort = 'updated' | 'created' | 'opened' | 'title';
+
+/** Rows rendered at a time in long lists. */
+const PAGE = 120;
 
 const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 const short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
@@ -119,7 +125,7 @@ function TagsView() {
   if (!all.length) return <div className="browser-empty">{META.tags.empty}</div>;
   return (
     <div className="tag-list">
-      {all.map((t) => (
+      {[...all].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })).map((t) => (
         <div key={t} className="tag-row" onClick={() => renaming !== t && useUi.getState().setView('library', t)}>
           <button
             className="tag-color"
@@ -143,7 +149,16 @@ function TagsView() {
               onBlur={(e) => void rename(t, e.currentTarget.value)}
             />
           ) : (
-            <span className="tag-name">{t}</span>
+            <span className="tag-name" style={{ paddingLeft: `${(t.split('/').length - 1) * 20}px` }}>
+              {t.includes('/') ? (
+                <>
+                  <span className="tag-parent">{t.slice(0, t.lastIndexOf('/') + 1)}</span>
+                  {t.slice(t.lastIndexOf('/') + 1)}
+                </>
+              ) : (
+                t
+              )}
+            </span>
           )}
           <span className="tag-count">{counts.get(t) ?? 0}</span>
           <button className="icon-btn" title="Rename (renaming onto an existing tag merges them)" onClick={(e) => { e.stopPropagation(); setRenaming(t); }}>
@@ -178,20 +193,34 @@ export function Browser() {
   const [tagMode, setTagMode] = useState<'and' | 'or'>('and');
   const [kind, setKind] = useState<'all' | 'rich' | 'plain'>('all');
   const [imagesOnly, setImagesOnly] = useState(false);
+  const [untagged, setUntagged] = useState(false);
+  const [days, setDays] = useState(0);
+  const [scope, setScope] = useState<'library' | 'all'>('library');
+  const collections = useCollections((c) => c.list);
   const [withArchived, setWithArchived] = useState(true);
   const [withTrash, setWithTrash] = useState(false);
   const [hits, setHits] = useState<{ id: string; snippet: string }[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<'delete' | 'empty' | null>(null);
+  const [limit, setLimit] = useState(PAGE);
   const searchBox = useRef<HTMLInputElement>(null);
   const meta = META[view];
 
   useEffect(() => {
     setSelected(new Set());
     setConfirm(null);
-    setQ('');
     setHits(null);
-    setTagFilter(viewTag ? [viewTag] : []);
+    // A Smart Collection opens with its saved filter; other views start clean.
+    const saved = view === 'collection' ? useCollections.getState().list.find((c) => c.id === viewTag)?.filter : undefined;
+    const f: NoteFilter = saved ?? { ...EMPTY_FILTER, tags: view === 'library' && viewTag ? [viewTag] : [] };
+    setQ(f.text);
+    setTagFilter(f.tags);
+    setTagMode(f.tagMode);
+    setKind(f.kind);
+    setImagesOnly(f.imagesOnly);
+    setUntagged(f.untagged);
+    setDays(f.days);
+    setScope(f.scope);
     requestAnimationFrame(() => searchBox.current?.focus());
   }, [view, viewTag]);
 
@@ -212,15 +241,27 @@ export function Browser() {
     return () => window.clearTimeout(t);
   }, [q, view, withArchived, withTrash]);
 
+  // Back to the first chunk whenever what's listed changes.
+  useEffect(() => setLimit(PAGE), [view, q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope, sort, hits]);
+
+  const currentFilter: NoteFilter = useMemo(
+    () => ({ text: q, tags: tagFilter, tagMode, kind, imagesOnly, untagged, days, scope }),
+    [q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope],
+  );
+  const collection = view === 'collection' ? collections.find((c) => c.id === viewTag) : undefined;
+  const collectionChanged = !!collection && JSON.stringify(collection.filter) !== JSON.stringify(currentFilter);
+
   const rows: { n: Note; snippet?: string }[] = useMemo(() => {
     if (view === 'search') return (hits ?? []).filter((h) => notes[h.id]).map((h) => ({ n: notes[h.id], snippet: h.snippet }));
     let list: Note[];
+    const filtered = view === 'library' || view === 'collection';
     switch (view) {
       case 'inbox':
         list = Object.values(notes).filter((n) => n.status === 'scratch' && !openIds.includes(n.id));
         break;
       case 'library':
-        list = Object.values(notes).filter((n) => n.status === 'library');
+      case 'collection':
+        list = filterNotes(Object.values(notes), currentFilter);
         break;
       case 'recent':
         list = [...closedStack].reverse().map((id) => notes[id]).filter((n) => n && n.status !== 'trashed');
@@ -238,16 +279,7 @@ export function Browser() {
         list = [];
     }
     const needle = q.trim().toLowerCase();
-    if (needle) list = list.filter((n) => `${displayTitle(n)}\n${n.plain}\n${n.tags.join(' ')}`.toLowerCase().includes(needle));
-    if (tagFilter.length) {
-      const want = tagFilter.map((t) => t.toLowerCase());
-      list = list.filter((n) => {
-        const has = new Set(n.tags.map((t) => t.toLowerCase()));
-        return tagMode === 'and' ? want.every((t) => has.has(t)) : want.some((t) => has.has(t));
-      });
-    }
-    if (kind !== 'all') list = list.filter((n) => n.format === kind);
-    if (imagesOnly) list = list.filter((n) => (n.loaded ? hasImage(n.rich) : !!n.hasImages));
+    if (needle && !filtered) list = list.filter((n) => haystack(n).includes(needle));
     if (view !== 'recent') {
       const by: Record<Sort, (a: Note, b: Note) => number> = {
         updated: (a, b) => b.updatedAt - a.updatedAt,
@@ -258,7 +290,7 @@ export function Browser() {
       list = [...list].sort(view === 'trash' ? (a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0) : by[sort]);
     }
     return list.map((n) => ({ n }));
-  }, [view, hits, notes, openIds, closedStack, q, tagFilter, tagMode, kind, imagesOnly, sort]);
+  }, [view, hits, notes, openIds, closedStack, q, sort, currentFilter]);
 
   const s = useStore.getState();
   const sel = [...selected].filter((id) => notes[id]);
@@ -282,7 +314,8 @@ export function Browser() {
     <div className="browser" onKeyDown={(e) => e.key === 'Escape' && useUi.getState().setView(null)}>
       <div className="browser-head">
         <span className="browser-icon">{meta.icon}</span>
-        <h1>{meta.title}</h1>
+        <h1>{collection?.name ?? meta.title}</h1>
+        {collection && <span className="browser-sub">{describeFilter(collection.filter)}</span>}
         {view !== 'tags' && view !== 'search' && <span className="side-count">{rows.length}</span>}
         <span className="grow" />
         {view === 'trash' && trashIds.length > 0 &&
@@ -342,8 +375,11 @@ export function Browser() {
         </div>
       )}
 
-      {view === 'library' && (allTags.length > 0 || tagFilter.length > 0) && (
+      {(view === 'library' || view === 'collection') && (
         <div className="browser-tags">
+          <button className={`filter-tag${untagged ? ' on' : ''}`} onClick={() => setUntagged((v) => !v)} title="Notes without tags">
+            <span className="tag-chip plain">Untagged</span>
+          </button>
           {allTags.slice(0, 24).map((t) => {
             const on = tagFilter.some((x) => x.toLowerCase() === t.toLowerCase());
             return (
@@ -373,15 +409,53 @@ export function Browser() {
           <button className={`filter-tag${imagesOnly ? ' on' : ''}`} onClick={() => setImagesOnly((v) => !v)} title="Only notes with images">
             <ImageIcon size={14} />
           </button>
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))} title="Edited within">
+            <option value={0}>Any time</option>
+            <option value={1}>Last 24 hours</option>
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+          </select>
+          <select value={scope} onChange={(e) => setScope(e.target.value as 'library' | 'all')} title="Which notes">
+            <option value="library">Library</option>
+            <option value="all">Library + scratchpads</option>
+          </select>
+          {view === 'library' && isFilterActive(currentFilter) && (
+            <button
+              className="btn small"
+              onClick={() =>
+                useUi.getState().askText({
+                  title: 'Save as Smart Collection',
+                  label: `Name (shows ${describeFilter(currentFilter)})`,
+                  initial: tagFilter.join(' + '),
+                  confirmLabel: 'Save',
+                  onSubmit: (name) => void saveCollection(name, currentFilter).then((c) => useUi.getState().setView('collection', c.id)),
+                })
+              }
+            >
+              <Layers size={14} /> Save as collection
+            </button>
+          )}
+          {collection && collectionChanged && (
+            <button className="btn small" onClick={() => void updateCollection(collection.id, currentFilter)}>
+              Update collection
+            </button>
+          )}
         </div>
       )}
 
       {view === 'tags' ? (
         <TagsView />
       ) : (
-        <div className="browser-list">
+        <div
+          className="browser-list"
+          onScroll={(e) => {
+            // Render long lists in chunks as you scroll.
+            const el = e.currentTarget;
+            if (limit < rows.length && el.scrollTop + el.clientHeight > el.scrollHeight - 600) setLimit((l) => l + PAGE);
+          }}
+        >
           {rows.length === 0 && <div className="browser-empty">{view === 'search' && q.trim() ? 'No notes match.' : meta.empty}</div>}
-          {rows.map(({ n, snippet }) => {
+          {rows.slice(0, limit).map(({ n, snippet }) => {
             const checked = selected.has(n.id);
             return (
               <div

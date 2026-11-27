@@ -1,6 +1,7 @@
-import { Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2 } from 'lucide-react';
+import { Columns2, LayoutTemplate, Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2 } from 'lucide-react';
 import { useStore } from '../state/store';
 import { copyNoteAs, requestConvert, saveCopy } from '../lib/actions';
+import { saveAsTemplate } from '../state/templates';
 import type { MenuItem } from './ContextMenu';
 import { useUi } from './uiStore';
 
@@ -26,6 +27,20 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
       onSelect: () => s.togglePin(id),
     },
     { kind: 'colors', value: n.color, onPick: (c) => s.setColor(id, c) },
+    {
+      label: ui.splitId === id ? 'Close split view' : 'Open in split view',
+      icon: <Columns2 size={I} />,
+      disabled: s.openIds.length < 2 && ui.splitId !== id,
+      onSelect: () => {
+        if (ui.splitId === id) return ui.setSplit(null);
+        // Show it on the right; if it's the main note, put a neighbour on the left.
+        if (s.activeId === id) {
+          const other = s.openIds.find((x) => x !== id);
+          if (other) s.activate(other);
+        }
+        ui.setSplit(id);
+      },
+    },
     { kind: 'sep' },
     {
       label: inLibrary ? 'Title & tags…' : 'Save to Library…',
@@ -36,6 +51,7 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
     { label: 'Version history…', icon: <History size={I} />, shortcut: 'Ctrl+Shift+H', onSelect: () => ui.setHistory(id) },
     { label: 'Save a copy as file…', icon: <FileDown size={I} />, shortcut: 'Ctrl+Shift+S', onSelect: () => void saveCopy(id) },
     { label: 'Duplicate', icon: <CopyPlus size={I} />, disabled: !n.loaded, onSelect: () => s.duplicate(id) },
+    { label: 'Save as template…', icon: <LayoutTemplate size={I} />, onSelect: () => void saveAsTemplate(id) },
     { label: 'Copy with formatting', icon: <ClipboardCopy size={I} />, onSelect: () => void copyNoteAs(id, 'formatted') },
     { label: 'Copy as Markdown', icon: <FileCode size={I} />, onSelect: () => void copyNoteAs(id, 'markdown') },
     { label: 'Copy as plain text', icon: <Copy size={I} />, onSelect: () => void copyNoteAs(id, 'plain') },

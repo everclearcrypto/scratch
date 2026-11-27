@@ -9,7 +9,7 @@ import { compartments, createState, loadLanguage, optionExtensions, plainFind } 
 const SAVE_DELAY = 250;
 
 /** Plain-text note: CodeMirror with line numbers, wrap, syntax colouring and find. */
-export function PlainPane({ noteId, active }: { noteId: string; active: boolean }) {
+export function PlainPane({ noteId, active, secondary = false }: { noteId: string; active: boolean; secondary?: boolean }) {
   const updatePlain = useStore((s) => s.updatePlain);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -41,16 +41,17 @@ export function PlainPane({ noteId, active }: { noteId: string; active: boolean 
       }),
     });
     view.current = v;
-    registerFlusher(noteId, flush);
-    registerFindTarget(noteId, plainFind(v));
+    const key = secondary ? `${noteId}#split` : noteId;
+    registerFlusher(key, flush);
+    if (!secondary) registerFindTarget(noteId, plainFind(v));
     return () => {
       flush();
-      registerFlusher(noteId, null);
-      registerFindTarget(noteId, null);
+      registerFlusher(key, null);
+      if (!secondary) registerFindTarget(noteId, null);
       v.destroy();
       view.current = null;
     };
-  }, [noteId, updatePlain]);
+  }, [noteId, updatePlain, secondary]);
 
   // Settings changes apply live.
   useEffect(() => {
@@ -86,7 +87,7 @@ export function PlainPane({ noteId, active }: { noteId: string; active: boolean 
   const reveal = useStore((s) => (s.reveal?.id === noteId ? s.reveal.term : null));
   useEffect(() => {
     const v = view.current;
-    if (!active || !v) return;
+    if (!active || secondary || !v) return;
     requestAnimationFrame(() => {
       v.focus();
       if (!reveal) return;

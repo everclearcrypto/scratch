@@ -5,6 +5,12 @@ import { SYNTAXES } from '../editor/codemirror';
 import { requestConvert } from '../lib/actions';
 import { useUi } from './uiStore';
 
+/** Toolbars scroll sideways when narrow (split view, portrait); let the mouse wheel do it. */
+export function wheelScrollsX(e: React.WheelEvent<HTMLElement>) {
+  const el = e.currentTarget;
+  if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+}
+
 /** Rich / Plain switch shown at the right of both toolbars. */
 export function NoteTypeSwitch({ id }: { id: string }) {
   const format = useStore((s) => s.notes[id]?.format);
@@ -24,7 +30,7 @@ export function PlainToolbar({ id }: { id: string }) {
   const syntax = useStore((s) => s.notes[id]?.syntax ?? null);
   const setSyntax = useStore((s) => s.setSyntax);
   return (
-    <div className="toolbar plain-toolbar">
+    <div className="toolbar plain-toolbar" onWheel={wheelScrollsX}>
       <FileType2 size={15} />
       <select
         className="syntax-select"

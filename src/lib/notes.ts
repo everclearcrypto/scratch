@@ -44,3 +44,17 @@ export function wordCount(text: string): number {
 export function newId(): string {
   return crypto.randomUUID();
 }
+
+const haystacks = new WeakMap<Note, string>();
+/**
+ * Lower-cased title + text + tags for quick filtering, computed once per note
+ * version (notes are immutable objects in the store, so the cache is exact).
+ */
+export function haystack(n: Note): string {
+  let h = haystacks.get(n);
+  if (h === undefined) {
+    h = `${displayTitle(n)}\n${n.plain}\n${n.tags.join(' ')}`.toLowerCase();
+    haystacks.set(n, h);
+  }
+  return h;
+}
