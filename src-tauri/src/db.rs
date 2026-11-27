@@ -10,7 +10,7 @@ use std::time::Duration;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
@@ -117,6 +117,9 @@ UPDATE tags SET hlc = printf('%013d:0000:legacy', created_at);
 UPDATE tombstones SET hlc = printf('%013d:0000:legacy', deleted_at);
 "#;
 
+/// v5: per-note line numbers (NULL = follow the setting, 0 off, 1 on).
+const SCHEMA_V5: &str = "ALTER TABLE notes ADD COLUMN line_numbers INTEGER;";
+
 /// Field groups that merge independently during sync.
 pub const GROUPS: [&str; 5] = ["content", "title", "status", "tags", "style"];
 
@@ -169,6 +172,9 @@ pub fn migrate(conn: &Connection, path: Option<&Path>) -> Result<(), String> {
     if version < 4 {
         tx.execute_batch(SCHEMA_V4).map_err(|e| format!("schema v4: {e}"))?;
     }
+    if version < 5 {
+        tx.execute_batch(SCHEMA_V5).map_err(|e| format!("schema v5: {e}"))?;
+    }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
@@ -194,6 +200,8 @@ pub struct NoteMeta {
     pub has_images: bool,
     pub tags: Vec<String>,
     pub syntax: Option<String>,
+    /// Line numbers for this note: None follows the setting.
+    pub line_numbers: Option<bool>,
     /// Clock of the current content; the UI sends it back as `baseHlc`.
     pub content_hlc: Option<String>,
     /// Set on conflict copies: the note this copy came from, and where.
@@ -230,6 +238,8 @@ pub struct NoteSave {
     pub search_title: String,
     #[serde(default)]
     pub syntax: Option<String>,
+    #[serde(default)]
+    pub line_numbers: Option<bool>,
     /// Content clock the editor started from. A save whose base is older than
     /// what's stored (e.g. sync changed the note meanwhile) becomes a conflict copy.
     #[serde(default)]
@@ -253,7 +263,7 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
     let mut stmt = conn.prepare(
         "SELECT id, title, untitled_number, format, plain_text, status, pinned, color,
                 created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax,
-                json_extract(clocks, '$.content'), conflict_of, conflict_device
+                json_extract(clocks, '$.content'), conflict_of, conflict_device, line_numbers
          FROM notes ORDER BY updated_at DESC",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -277,6 +287,7 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
             content_hlc: r.get(15)?,
             conflict_of: r.get(16)?,
             conflict_device: r.get(17)?,
+            line_numbers: r.get(18)?,
         })
     })?;
     rows.map(|r| {
@@ -380,13 +391,14 @@ pub(crate) struct StoredNote {
     pub tags: Vec<String>,
     /// Content clock last shared through sync (common ancestor).
     pub content_base: Option<String>,
+    pub line_numbers: Option<bool>,
 }
 
 pub(crate) fn load_stored(conn: &Connection, id: &str) -> rusqlite::Result<Option<StoredNote>> {
     let row = conn
         .query_row(
             "SELECT content, plain_text, format, syntax, has_images, title, untitled_number, status, prev_status,
-                    trashed_at, pinned, color, clocks, content_base FROM notes WHERE id = ?1",
+                    trashed_at, pinned, color, clocks, content_base, line_numbers FROM notes WHERE id = ?1",
             [id],
             |r| {
                 Ok(StoredNote {
@@ -405,6 +417,7 @@ pub(crate) fn load_stored(conn: &Connection, id: &str) -> rusqlite::Result<Optio
                     clocks: serde_json::from_str(&r.get::<_, String>(12)?).unwrap_or_default(),
                     tags: Vec::new(),
                     content_base: r.get(13)?,
+                    line_numbers: r.get(14)?,
                 })
             },
         )
@@ -521,7 +534,7 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 if norm_tags(&n.tags) != norm_tags(&p.tags) {
                     bump("tags");
                 }
-                if n.pinned != p.pinned || n.color != p.color {
+                if n.pinned != p.pinned || n.color != p.color || n.line_numbers != p.line_numbers {
                     bump("style");
                 }
             }
@@ -530,8 +543,8 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
 
         tx.execute(
             "INSERT INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned,
-                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, rev)
-             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 1)
+                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, line_numbers, rev)
+             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 1)
              ON CONFLICT(id) DO UPDATE SET
                 clocks = excluded.clocks,
                 title = excluded.title,
@@ -548,6 +561,7 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 prev_status = excluded.prev_status,
                 has_images = CASE WHEN ?5 IS NULL THEN notes.has_images ELSE excluded.has_images END,
                 syntax = excluded.syntax,
+                line_numbers = excluded.line_numbers,
                 rev = notes.rev + 1",
             params![
                 n.id,
@@ -566,7 +580,8 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 n.prev_status,
                 n.has_images as i64,
                 n.syntax,
-                clocks_json
+                clocks_json,
+                n.line_numbers
             ],
         )?;
         set_note_tags(&tx, &n.id, &n.tags, now)?;
@@ -955,6 +970,7 @@ mod tests {
             tags: vec![],
             search_title: String::new(),
             syntax: None,
+            line_numbers: None,
             base_hlc: None,
         }
     }
@@ -1119,6 +1135,52 @@ mod tests {
         save_notes(&mut c, &[a], 0).unwrap();
         assert!(expired_trash(&c, 30 * DAY, 2_000).unwrap().is_empty());
         assert_eq!(expired_trash(&c, 30 * DAY, 1_000 + 31 * DAY).unwrap(), vec!["a"]);
+    }
+
+    #[test]
+    fn migrates_v4_to_v5_keeping_notes() {
+        let dir = std::env::temp_dir().join(format!("scratch-mig5-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("notes.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let c = Connection::open(&path).unwrap();
+            for s in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4] {
+                c.execute_batch(s).unwrap();
+            }
+            c.pragma_update(None, "user_version", 4).unwrap();
+            c.execute(
+                "INSERT INTO notes (id, format, content, plain_text, status, created_at, updated_at, opened_at)
+                 VALUES ('old', 'plain', 'kept text', 'kept text', 'scratch', 0, 0, 0)",
+                [],
+            )
+            .unwrap();
+        }
+        let c = open(&path).unwrap();
+        let idx = load_index(&c).unwrap();
+        assert_eq!(idx[0].line_numbers, None, "existing notes follow the setting");
+        assert_eq!(load_contents(&c, &["old".into()]).unwrap()["old"], "kept text");
+        assert!(path.with_extension("pre-v5.bak").exists());
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn saves_per_note_line_numbers() {
+        let mut c = mem();
+        save_notes(&mut c, &[note("a", Some("x"))], 1_000).unwrap();
+        let before = load_stored(&c, "a").unwrap().unwrap().clocks["style"].clone();
+        let mut n = note("a", None);
+        n.line_numbers = Some(true);
+        save_notes(&mut c, &[n], 2_000).unwrap();
+        let s = load_stored(&c, "a").unwrap().unwrap();
+        assert_eq!(s.line_numbers, Some(true));
+        assert_ne!(s.clocks["style"], before, "a style change, so it syncs");
+        assert_eq!(load_index(&c).unwrap()[0].line_numbers, Some(true));
+        let mut off = note("a", None);
+        off.line_numbers = Some(false);
+        save_notes(&mut c, &[off], 3_000).unwrap();
+        assert_eq!(load_stored(&c, "a").unwrap().unwrap().line_numbers, Some(false));
     }
 
     #[test]

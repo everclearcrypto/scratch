@@ -58,6 +58,9 @@ pub struct SyncNote {
     pub pinned: bool,
     #[serde(default)]
     pub color: Option<String>,
+    /// Per-note line numbers (style group). Older versions leave it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_numbers: Option<bool>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub created_at: i64,
@@ -120,7 +123,7 @@ pub fn export(conn: &Connection, lib_dir: &Path, library_id: &str, now: i64) -> 
     let notes = conn
         .prepare(
             "SELECT id, clocks, content_base, title, untitled_number, format, content, plain_text, syntax, has_images,
-                    status, prev_status, trashed_at, pinned, color, created_at, updated_at, conflict_of, conflict_device
+                    status, prev_status, trashed_at, pinned, color, created_at, updated_at, conflict_of, conflict_device, line_numbers
              FROM notes ORDER BY id",
         )?
         .query_map([], |r| {
@@ -145,6 +148,7 @@ pub fn export(conn: &Connection, lib_dir: &Path, library_id: &str, now: i64) -> 
                 updated_at: r.get(16)?,
                 conflict_of: r.get(17)?,
                 conflict_device: r.get(18)?,
+                line_numbers: r.get(19)?,
             })
         })?
         .map(|r| {
@@ -305,8 +309,8 @@ fn insert_remote(tx: &Transaction<'_>, r: &SyncNote, id: &str, clocks: &BTreeMap
     tx.execute(
         "INSERT INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned, color, created_at,
                             updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, content_base,
-                            conflict_of, conflict_device, rev)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, 1)",
+                            conflict_of, conflict_device, line_numbers, rev)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 1)",
         params![
             id,
             r.title,
@@ -327,7 +331,8 @@ fn insert_remote(tx: &Transaction<'_>, r: &SyncNote, id: &str, clocks: &BTreeMap
             serde_json::to_string(clocks).unwrap(),
             base,
             r.conflict_of,
-            r.conflict_device
+            r.conflict_device,
+            r.line_numbers
         ],
     )?;
     db::set_note_tags(tx, id, &r.tags, now)?;
@@ -424,10 +429,11 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
             tags_changed = true;
             changed = true;
         }
-        let (mut pinned, mut color) = (l.pinned, l.color.clone());
+        let (mut pinned, mut color, mut line_numbers) = (l.pinned, l.color.clone(), l.line_numbers);
         if newer("style") {
             pinned = r.pinned;
             color = r.color.clone();
+            line_numbers = r.line_numbers;
             clocks.insert("style".into(), r.clocks["style"].clone());
             changed = true;
         }
@@ -490,7 +496,7 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
                 "UPDATE notes SET title = ?2, untitled_number = ?3, status = ?4, prev_status = ?5, trashed_at = ?6,
                         pinned = ?7, color = ?8, content = ?9, plain_text = ?10, format = ?11, syntax = ?12,
                         has_images = ?13, clocks = ?14, content_base = ?15,
-                        updated_at = MAX(updated_at, ?16), rev = rev + 1
+                        updated_at = MAX(updated_at, ?16), line_numbers = ?17, rev = rev + 1
                  WHERE id = ?1",
                 params![
                     r.id,
@@ -508,7 +514,8 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
                     has_images as i64,
                     serde_json::to_string(&clocks).unwrap(),
                     base,
-                    if changed { r.updated_at } else { 0 }
+                    if changed { r.updated_at } else { 0 },
+                    line_numbers
                 ],
             )?;
         }

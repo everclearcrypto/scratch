@@ -54,6 +54,7 @@ export function toSave(n: Note): NoteSave {
     trashedAt: n.trashedAt,
     prevStatus: n.prevStatus,
     syntax: n.syntax ?? null,
+    lineNumbers: n.lineNumbers ?? null,
     baseHlc: n.loaded ? (knownHlc.get(n.id) ?? null) : null,
     status: n.status,
     pinned: n.pinned,

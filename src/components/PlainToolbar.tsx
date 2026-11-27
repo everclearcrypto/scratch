@@ -1,14 +1,33 @@
-import { Clock, FileType2, History, Search, StickyNote, Tag } from 'lucide-react';
+import { Clock, FileType2, Hash, History, Search, StickyNote, Tag } from 'lucide-react';
 import { insertTimestamp } from '../lib/daily';
 import { useStore } from '../state/store';
 import { SYNTAXES } from '../editor/codemirror';
 import { requestConvert } from '../lib/actions';
 import { useUi } from './uiStore';
+import { useSettings } from '../state/settings';
+import { showsLineNumbers } from '../lib/notes';
 
 /** Toolbars scroll sideways when narrow (split view, portrait); let the mouse wheel do it. */
 export function wheelScrollsX(e: React.WheelEvent<HTMLElement>) {
   const el = e.currentTarget;
   if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+}
+
+/** Line numbers for this note (both toolbars). Lit when on. */
+export function LineNumbersButton({ id }: { id: string }) {
+  const note = useStore((s) => s.notes[id]);
+  const on = useSettings((s) => showsLineNumbers(note, s));
+  return (
+    <button
+      className={`tb-btn${on ? ' on' : ''}`}
+      title={on ? 'Line numbers: on for this note' : 'Line numbers: off for this note'}
+      aria-pressed={on}
+      onMouseDown={(e) => e.preventDefault()} // keep the editor's selection
+      onClick={() => useStore.getState().setLineNumbers(id, !on)}
+    >
+      <Hash size={16} />
+    </button>
+  );
 }
 
 /** Rich / Plain switch shown at the right of both toolbars. */
@@ -52,6 +71,7 @@ export function PlainToolbar({ id }: { id: string }) {
       <button className="tb-btn" title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}>
         <Search size={16} />
       </button>
+      <LineNumbersButton id={id} />
       <button className="tb-btn" title="Tags" onClick={() => useUi.getState().setTagEdit(id)}>
         <Tag size={16} />
       </button>

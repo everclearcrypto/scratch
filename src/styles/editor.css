@@ -370,3 +370,57 @@
 .plain-editor::placeholder {
   color: var(--faint);
 }
+
+/* Numbered rows in rich notes (per note or Settings → Editor). Each paragraph,
+   heading, list item, code block, table and rule is one row, like a logical
+   line in Notepad++ (wrapped text keeps one number). Numbers sit in a gutter;
+   they take the row's own font size and line height, then shrink, so they
+   centre on its first line whatever its size. */
+.prose.numbered {
+  --gutter: 52px;
+  --pad: calc(34px + var(--gutter) - 22px);
+  position: relative;
+  counter-reset: row;
+  padding-left: var(--pad);
+}
+.prose.numbered > :not(ul):not(ol):not(blockquote),
+.prose.numbered li > p:first-child,
+.prose.numbered li > div > p:first-child,
+.prose.numbered blockquote > :not(ul):not(ol) {
+  counter-increment: row;
+}
+.prose.numbered > :not(ul):not(ol):not(blockquote)::before,
+.prose.numbered li > p:first-child::before,
+.prose.numbered li > div > p:first-child::before,
+.prose.numbered blockquote > :not(ul):not(ol)::before {
+  content: counter(row);
+  position: absolute;
+  left: 0;
+  width: calc(var(--gutter) - 10px);
+  font-size: inherit;
+  line-height: inherit;
+  font-family: var(--font-editor);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: 0;
+  text-decoration: none;
+  text-align: right;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  transform: scale(var(--num-scale, 0.8));
+  transform-origin: right center;
+  pointer-events: none;
+  user-select: none;
+}
+.prose.numbered > h1::before { --num-scale: 0.45; }
+.prose.numbered > h2::before { --num-scale: 0.55; }
+.prose.numbered > h3::before { --num-scale: 0.65; }
+.prose.numbered > pre::before { --num-scale: 0.85; font-family: var(--font-editor); }
+/* Blockquotes are positioned (for their bar), so reach back to the page's edge. */
+.prose.numbered blockquote > :not(ul):not(ol)::before {
+  left: calc(-1 * var(--pad));
+}
+.prose.numbered > hr::before {
+  line-height: 0;
+  font-size: var(--editor-size);
+}

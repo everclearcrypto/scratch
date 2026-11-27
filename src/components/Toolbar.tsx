@@ -10,7 +10,7 @@ import { attachFiles } from '../lib/actions';
 import { insertTimestamp } from '../lib/daily';
 import { timestamp } from '../lib/time';
 import { useSettings } from '../state/settings';
-import { NoteTypeSwitch, wheelScrollsX } from './PlainToolbar';
+import { LineNumbersButton, NoteTypeSwitch, wheelScrollsX } from './PlainToolbar';
 import { useUi } from './uiStore';
 import { useStore } from '../state/store';
 
@@ -136,6 +136,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       )}
       <span className="grow" />
       <Btn title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}><Search size={I} /></Btn>
+      {useStore.getState().activeId && <LineNumbersButton id={useStore.getState().activeId!} />}
       <Btn title="Tags" onClick={() => { const id = useStore.getState().activeId; if (id) useUi.getState().setTagEdit(id); }}><Tag size={I} /></Btn>
       <Btn title="Version history (Ctrl+Shift+H)" onClick={() => { const id = useStore.getState().activeId; if (id) useUi.getState().setHistory(id); }}><History size={I} /></Btn>
       {useStore.getState().activeId && <NoteTypeSwitch id={useStore.getState().activeId!} />}

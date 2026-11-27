@@ -48,6 +48,7 @@ fn note(id: &str, text: &str, now: i64) -> NoteSave {
         tags: vec![],
         search_title: String::new(),
         syntax: None,
+        line_numbers: None,
         base_hlc: None,
     }
 }
@@ -149,6 +150,31 @@ fn concurrent_edits_keep_both_and_converge() {
         assert!(c.title.unwrap().contains("conflict copy from ODIN"));
     }
     assert_eq!(ids(&odin), ids(&baha));
+    let _ = std::fs::remove_dir_all(&r);
+}
+
+#[test]
+fn line_numbers_travel_with_the_note() {
+    let r = root("lines");
+    let (odin, baha) = (device(&r, "odin", "personal"), device(&r, "bahamut", "personal"));
+    save(&odin, note("a", "one\ntwo", 1_000), 1_000);
+    sync(&odin);
+    sync(&baha);
+    assert_eq!(stored(&baha, "a").unwrap().line_numbers, None);
+    let mut on = note("a", "one\ntwo", 2_000);
+    on.content = None;
+    on.line_numbers = Some(true);
+    save(&odin, on, 2_000);
+    edit(&baha, "a", "one\ntwo\nthree", 3_000);
+    sync(&odin);
+    sync(&baha);
+    sync(&odin);
+    for dev in [&odin, &baha] {
+        let n = stored(dev, "a").unwrap();
+        assert_eq!(n.line_numbers, Some(true));
+        assert_eq!(n.content, "one\ntwo\nthree", "text edit on the other PC kept too");
+        assert_eq!(ids(dev).len(), 1, "no conflict copy");
+    }
     let _ = std::fs::remove_dir_all(&r);
 }
 

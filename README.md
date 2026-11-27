@@ -8,7 +8,8 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 
 - Tabs across the top **and** a list of open notes down the side, kept in the same order. Drag to reorder in either.
 - Rich-text notes (headings, lists, checklists, quotes, code, tables, links, colours, highlights) with Markdown shortcuts (`# `, `- `, `1. `, `[ ] `, `> `, ` ``` `).
-- Plain-text notes for code, prompts and raw data, with line numbers and optional syntax colouring. Switch any note between rich and plain.
+- Plain-text notes for code, prompts and raw data, with optional syntax colouring.
+- Line numbers on any note, rich or plain, switched per note with the # button (defaults in Settings → Editor). Switch any note between rich and plain.
 - Find & Replace (regex supported), file attachments, copy as Markdown / formatted / plain.
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).

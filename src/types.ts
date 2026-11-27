@@ -32,6 +32,8 @@ export interface Note {
   hasImages?: boolean;
   /** Syntax colouring for plain-text notes (null = none). */
   syntax?: string | null;
+  /** Line numbers for this note; null/undefined follows the setting for its kind. */
+  lineNumbers?: boolean | null;
   /** Conflict copies: the note this came from, and the PC it was edited on. */
   conflictOf?: string | null;
   conflictDevice?: string | null;

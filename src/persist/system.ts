@@ -45,6 +45,7 @@ function rowToNote(r: NoteRow, content: string): Note {
     trashedAt: r.trashedAt,
     prevStatus: r.prevStatus,
     syntax: r.syntax,
+    lineNumbers: r.lineNumbers ?? null,
     conflictOf: r.conflictOf,
     conflictDevice: r.conflictDevice,
     ...parsed,

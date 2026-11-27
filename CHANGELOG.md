@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 — 2026-11-27
+
+Line numbers on any note. Database schema 5 (adds the per-note setting; previous file kept as `notes.pre-v5.bak`).
+
+- **Line numbers per note**: the **#** button in the toolbar turns them on or off for that note. Right-click its tab or use the command palette for the same thing. The choice is saved with the note and syncs to your other PCs.
+- **Rich-text notes can be numbered too**: each paragraph, heading, list item, checklist item, quote, code block and table counts as one row. Wrapped text keeps one number, like Notepad++ with word wrap on.
+- **Defaults** in Settings → Editor → Line numbers: one for rich-text notes (off to start) and one for plain-text notes (on, as before).
+- Sync: update Scratch on both PCs. Until the other PC has 0.10, it shows "update this PC" instead of syncing.
 ## 0.9.0 — 2026-11-27
 
 **Scratch Web Clipper**: send things from your browser to Scratch.

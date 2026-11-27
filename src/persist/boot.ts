@@ -32,6 +32,7 @@ export function rowToNote(r: NoteRow, content: string | undefined): Note {
     prevStatus: r.prevStatus,
     hasImages: r.hasImages,
     syntax: r.syntax,
+    lineNumbers: r.lineNumbers ?? null,
     conflictOf: r.conflictOf,
     conflictDevice: r.conflictDevice,
     loaded: false,

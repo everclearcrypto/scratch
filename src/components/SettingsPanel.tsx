@@ -234,8 +234,16 @@ export function SettingsPanel() {
                 label="Paste as plain text by default"
                 hint="Off: Ctrl+V keeps formatting and Ctrl+Shift+V pastes plain"
               />
+              <div className="sheet-label">Line numbers</div>
+              <Toggle
+                on={s.lineNumbersRich}
+                onChange={(lineNumbersRich) => set({ lineNumbersRich })}
+                label="Rich-text notes"
+                hint="Numbers each paragraph, heading and list item"
+              />
+              <Toggle on={s.lineNumbers} onChange={(lineNumbers) => set({ lineNumbers })} label="Plain-text notes" />
+              <p className="setting-hint">These are the defaults. Switch any note on or off with the # button in its toolbar, or right-click its tab.</p>
               <div className="sheet-label">Plain text</div>
-              <Toggle on={s.lineNumbers} onChange={(lineNumbers) => set({ lineNumbers })} label="Line numbers" />
               <Toggle on={s.wrapPlain} onChange={(wrapPlain) => set({ wrapPlain })} label="Word wrap" />
               <div className="setting-row">
                 <span>Tab width</span>

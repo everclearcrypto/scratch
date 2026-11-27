@@ -37,6 +37,8 @@ export interface Settings {
   /** Ctrl+V pastes plain text by default (Ctrl+Shift+V does the opposite). */
   pastePlain: boolean;
   lineNumbers: boolean;
+  /** Default for rich-text notes (lineNumbers is the plain-text default). */
+  lineNumbersRich: boolean;
   wrapPlain: boolean;
   tabSize: number;
   /** Hours between automatic backups; 0 = off. */
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   pastePlain: false,
   lineNumbers: true,
+  lineNumbersRich: false,
   wrapPlain: true,
   tabSize: 4,
   backupEveryHours: 24,

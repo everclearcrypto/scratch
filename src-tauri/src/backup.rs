@@ -280,6 +280,7 @@ mod tests {
             tags: vec!["T".into()],
             search_title: "Kept".into(),
             syntax: None,
+            line_numbers: None,
             base_hlc: None,
         };
         db::save_notes(&mut conn, &[n], 1).unwrap();

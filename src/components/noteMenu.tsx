@@ -1,9 +1,11 @@
-import { Columns2, LayoutTemplate, Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2 } from 'lucide-react';
+import { Columns2, LayoutTemplate, Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2, Hash } from 'lucide-react';
 import { useStore } from '../state/store';
 import { copyNoteAs, requestConvert, saveCopy } from '../lib/actions';
 import { saveAsTemplate } from '../state/templates';
 import type { MenuItem } from './ContextMenu';
 import { useUi } from './uiStore';
+import { useSettings } from '../state/settings';
+import { showsLineNumbers } from '../lib/notes';
 
 const I = 15;
 
@@ -53,6 +55,11 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
     },
     { kind: 'sep' },
     { label: 'Tags…', icon: <Tag size={I} />, onSelect: () => editTags(id) },
+    {
+      label: showsLineNumbers(n, useSettings.getState()) ? 'Hide line numbers' : 'Show line numbers',
+      icon: <Hash size={I} />,
+      onSelect: () => s.setLineNumbers(id, !showsLineNumbers(n, useSettings.getState())),
+    },
     {
       label: inLibrary ? 'Title & tags…' : 'Save to Library…',
       icon: <BookMarked size={I} />,

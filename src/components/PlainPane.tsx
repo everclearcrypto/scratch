@@ -5,6 +5,7 @@ import { useStore } from '../state/store';
 import { useSettings } from '../state/settings';
 import { registerFindTarget, registerFlusher } from '../editor/editorRegistry';
 import { compartments, createState, loadLanguage, optionExtensions, plainFind } from '../editor/codemirror';
+import { showsLineNumbers } from '../lib/notes';
 
 const SAVE_DELAY = 250;
 
@@ -15,7 +16,8 @@ export function PlainPane({ noteId, active, secondary = false }: { noteId: strin
   const view = useRef<EditorView | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(useStore.getState().notes[noteId]?.plain ?? '');
-  const lineNumbers = useSettings((s) => s.lineNumbers);
+  const own = useStore((s) => s.notes[noteId]?.lineNumbers ?? null);
+  const lineNumbers = useSettings((s) => own ?? s.lineNumbers);
   const wrap = useSettings((s) => s.wrapPlain);
   const tabSize = useSettings((s) => s.tabSize);
   const syntax = useStore((s) => s.notes[noteId]?.syntax ?? null);
@@ -31,7 +33,7 @@ export function PlainPane({ noteId, active, secondary = false }: { noteId: strin
     const s = useSettings.getState();
     const v = new EditorView({
       parent: host.current!,
-      state: createState(latest.current, { lineNumbers: s.lineNumbers, wrap: s.wrapPlain, tabSize: s.tabSize }, (text) => {
+      state: createState(latest.current, { lineNumbers: showsLineNumbers(useStore.getState().notes[noteId], s), wrap: s.wrapPlain, tabSize: s.tabSize }, (text) => {
         latest.current = text;
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => {

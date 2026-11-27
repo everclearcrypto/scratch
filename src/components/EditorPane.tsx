@@ -218,6 +218,13 @@ export function EditorPane({ noteId, active, secondary = false }: { noteId: stri
     if (editor && !editor.isDestroyed) editor.view.dom.setAttribute('spellcheck', String(spellcheck));
   }, [editor, spellcheck]);
 
+  // Numbered rows (per note, or the rich-text default): styled in editor.css.
+  const ownNumbers = useStore((s) => s.notes[noteId]?.lineNumbers ?? null);
+  const numbered = useSettings((s) => ownNumbers ?? s.lineNumbersRich);
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dom.classList.toggle('numbered', numbered);
+  }, [editor, numbered]);
+
   // The note changed outside this editor (sync, restoring a version): show it,
   // unless the user has typing that hasn't been handed over yet.
   const storeDoc = useStore((s) => s.notes[noteId]?.rich);

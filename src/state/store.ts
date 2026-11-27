@@ -50,6 +50,8 @@ export interface AppState extends Workspace {
   saveToLibrary: (id: string, opts: { title: string | null; tags: string[]; close: boolean }) => void;
   setTags: (id: string, tags: string[]) => void;
   setSyntax: (id: string, syntax: string | null) => void;
+  /** null: follow the setting again. */
+  setLineNumbers: (id: string, on: boolean | null) => void;
   archive: (ids: string[]) => void;
   trash: (ids: string[]) => void;
   restore: (ids: string[]) => void;
@@ -367,6 +369,7 @@ export const useStore = create<AppState>((set, get) => ({
   },
   setTags: (id, tags) => patch(id, { tags: cleanTags(tags) }),
   setSyntax: (id, syntax) => patch(id, { syntax }),
+  setLineNumbers: (id, on) => patch(id, { lineNumbers: on }),
 
   archive: (ids) => {
     const before = snapshotStatus(ids);

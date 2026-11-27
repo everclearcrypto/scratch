@@ -20,6 +20,7 @@ export interface NoteRow {
   hasImages: boolean;
   tags: string[];
   syntax: string | null;
+  lineNumbers?: boolean | null;
   contentHlc: string | null;
   conflictOf: string | null;
   conflictDevice: string | null;

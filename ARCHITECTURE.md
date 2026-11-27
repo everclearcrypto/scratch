@@ -75,6 +75,8 @@ Images and other files are stored once per content as `attachments/<sha256>.<ext
 
 Schema 3 adds `notes.syntax` (plain-text syntax mode: `markdown`, `json`, `javascript`, `python`, `css`, `html`, or NULL).
 
+Schema 5 adds `notes.line_numbers` (NULL follows Settings → Editor for the note's kind, 0 off, 1 on). It belongs to the `style` sync group with pin and colour, and is left out of sync files when NULL. Rich notes are numbered with CSS counters (`.prose.numbered` in `editor.css`): one row per paragraph, heading, list item, quote line, code block, table or rule.
+
 ### Library boundary
 
 Everything for one library lives under `libraries/<name>/`. Work/personal separation and sync will be built on this folder boundary, not on tags.

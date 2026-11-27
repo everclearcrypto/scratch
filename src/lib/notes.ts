@@ -58,3 +58,9 @@ export function haystack(n: Note): string {
   }
   return h;
 }
+
+/** Line numbers shown for this note: its own choice, else the setting for its kind. */
+export function showsLineNumbers(n: Pick<Note, 'format' | 'lineNumbers'> | undefined, s: { lineNumbers: boolean; lineNumbersRich: boolean }): boolean {
+  if (!n) return false;
+  return n.lineNumbers ?? (n.format === 'plain' ? s.lineNumbers : s.lineNumbersRich);
+}
