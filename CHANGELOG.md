@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.2 — 2026-11-27
+
+Fewer things you didn't ask for.
+
+- **Archive button** next to the close button on tabs and in the sidebar's open-notes list: one click puts the note in the Archive and closes it (Undo in the message that follows). It's there when you hover; turn it off in Settings → Layout.
+- **Turn off what you don't use** (Settings → Layout → Sidebar):
+  - **Today's scratchpad**: off removes it from the sidebar, the + menu, the tray menu, the command palette and Ctrl+Shift+D.
+  - **Inbox**: off hides the list and its count. Notes you close without saving are still kept, in Recently closed and search.
+  - **Recently closed**.
+- Selecting notes in the Library, Inbox, Archive and Trash lists is easier: the whole area around the checkbox selects, so a near-miss no longer opens the note instead.
 ## 0.8.1 — 2026-11-27
 
 Google Drive setup fixes.

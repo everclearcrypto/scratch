@@ -43,7 +43,7 @@ function useGlobalShortcuts() {
       else if (ctrl && !e.shiftKey && k === 'p') s.setSwitcher(!s.switcherOpen);
       else if ((ctrl && e.shiftKey && k === 'p') || (ctrl && !e.shiftKey && k === 'k')) ui.setPalette(!ui.paletteOpen);
       else if (ctrl && e.shiftKey && k === 'f') ui.setView(ui.view === 'search' ? null : 'search');
-      else if (ctrl && e.shiftKey && k === 'd') void openDaily();
+      else if (ctrl && e.shiftKey && k === 'd' && settings.showToday) void openDaily();
       else if (e.altKey && e.shiftKey && !ctrl && (e.code === 'KeyD' || e.code === 'KeyT') && !ui.view && !dialogOpen)
         insertTimestamp(e.code === 'KeyD' ? 'date' : 'time');
       else if (ctrl && !e.shiftKey && (k === 'f' || k === 'h') && s.activeId && !ui.view && !dialogOpen)

@@ -19,6 +19,12 @@ export interface Settings {
   showSidebar: boolean;
   showToolbar: boolean;
   showStatus: boolean;
+  /** Sidebar entries people may not use. */
+  showToday: boolean;
+  showInbox: boolean;
+  showRecent: boolean;
+  /** Small archive button next to the close button on tabs and sidebar rows. */
+  showArchiveButton: boolean;
   tabColorStyle: 'background' | 'icon';
   defaultFormat: NoteFormat;
   editorSize: number;
@@ -61,6 +67,10 @@ export const DEFAULT_SETTINGS: Settings = {
   showSidebar: true,
   showToolbar: true,
   showStatus: true,
+  showToday: true,
+  showInbox: true,
+  showRecent: true,
+  showArchiveButton: true,
   tabColorStyle: 'background',
   defaultFormat: 'rich',
   editorSize: 15,

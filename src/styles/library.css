@@ -391,7 +391,21 @@ select {
   background: var(--accent-soft);
   border-color: color-mix(in oklab, var(--a2) 30%, transparent);
 }
+.nr-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: stretch;
+  width: 34px;
+  margin: -10px -4px -10px -12px;
+  border-radius: 10px 0 0 10px;
+  cursor: pointer;
+}
+.nr-check:hover {
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+}
 .note-row input[type='checkbox'] {
+  cursor: pointer;
   width: 15px;
   height: 15px;
   accent-color: var(--a2);

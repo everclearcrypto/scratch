@@ -172,6 +172,26 @@ export function SettingsPanel() {
               <Toggle on={s.showSidebar} onChange={(showSidebar) => set({ showSidebar })} label="Sidebar" hint="Open notes listed down the side · Ctrl+\" />
               <Toggle on={s.showToolbar} onChange={(showToolbar) => set({ showToolbar })} label="Formatting toolbar" />
               <Toggle on={s.showStatus} onChange={(showStatus) => set({ showStatus })} label="Status bar" />
+              <Toggle
+                on={s.showArchiveButton}
+                onChange={(showArchiveButton) => set({ showArchiveButton })}
+                label="Archive button on tabs"
+                hint="Next to the close button: puts the note in the Archive in one click"
+              />
+              <div className="sheet-label">Sidebar</div>
+              <Toggle
+                on={s.showToday}
+                onChange={(showToday) => set({ showToday })}
+                label="Today's scratchpad"
+                hint="One note per day (Ctrl+Shift+D). Off removes it from the sidebar, menus and shortcut"
+              />
+              <Toggle
+                on={s.showInbox}
+                onChange={(showInbox) => set({ showInbox })}
+                label="Inbox"
+                hint="Notes you closed without saving to the Library. Off just hides the list; those notes stay in Recently closed and search"
+              />
+              <Toggle on={s.showRecent} onChange={(showRecent) => set({ showRecent })} label="Recently closed" hint="Everything you closed, newest first (Ctrl+Shift+T reopens)" />
               <div className="sheet-label">Tab colours</div>
               <Seg
                 value={s.tabColorStyle}

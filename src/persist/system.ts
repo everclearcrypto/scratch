@@ -60,10 +60,16 @@ export async function startSystem() {
 
   const err = await registerCaptureShortcut();
   if (err) useStore.getState().showToast(`Quick capture shortcut: ${err}`, 'error');
+  const trayDaily = (enabled: boolean) => void invoke('set_tray_daily', { enabled }).catch(() => {});
+  if (!useSettings.getState().showToday) trayDaily(false);
   useSettings.subscribe((s, prev) => {
     if (s.captureShortcut !== prev.captureShortcut || s.captureEnabled !== prev.captureEnabled) {
       void registerCaptureShortcut().then((e) => e && useStore.getState().showToast(e, 'error'));
     }
+    if (s.showToday !== prev.showToday) trayDaily(s.showToday);
+    // A list that's been hidden shouldn't stay open.
+    const v = useUi.getState().view;
+    if ((v === 'inbox' && !s.showInbox) || (v === 'recent' && !s.showRecent)) useUi.getState().setView(null);
   });
 
   await listen<string>('tray-action', (e) => {

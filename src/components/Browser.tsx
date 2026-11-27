@@ -471,13 +471,10 @@ export function Browser() {
                   showMenu(e.clientX, e.clientY, rowMenu(n));
                 }}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => toggle(n.id)}
-                  aria-label="Select"
-                />
+                {/* A wide, full-height target so a near-miss selects instead of opening the note. */}
+                <label className="nr-check" title="Select" onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" checked={checked} onChange={() => toggle(n.id)} aria-label="Select" />
+                </label>
                 <NoteIcon note={n} size={16} />
                 <div className="nr-main">
                   <div className="nr-title">

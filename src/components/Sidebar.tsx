@@ -15,6 +15,8 @@ import { noteMenu } from './noteMenu';
 import { NoteIcon } from './NoteIcon';
 import { RenameInput } from './RenameInput';
 import { NewNoteButton } from './TabBar';
+import { ArchiveButton } from './ArchiveButton';
+import { useSettings } from '../state/settings';
 import { useUi, type BrowserView } from './uiStore';
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -61,6 +63,7 @@ function Row({ id }: { id: string }) {
         <span className={`row-title${note.title === null && !note.plain.trim() ? ' untitled' : ''}`}>{title}</span>
       )}
       {note.pinned && <Pin size={11} className="row-pin" />}
+      <ArchiveButton id={id} title={title} className="row-close row-archive" />
       <button
         className="row-close"
         aria-label={`Close ${title}`}
@@ -208,6 +211,9 @@ export function Sidebar() {
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
   const counts = useCounts();
+  const showToday = useSettings((s) => s.showToday);
+  const showInbox = useSettings((s) => s.showInbox);
+  const showRecent = useSettings((s) => s.showRecent);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const dragStart = useRef<{ x: number; w: number } | null>(null);
 
@@ -252,10 +258,12 @@ export function Sidebar() {
             <Search size={14} />
           </button>
         </div>
-        <button className="nav-row today" title="Today's scratchpad (Ctrl+Shift+D)" onClick={() => void openDaily()}>
-          <CalendarDays size={15} />
-          <span>Today</span>
-        </button>
+        {showToday && (
+          <button className="nav-row today" title="Today's scratchpad (Ctrl+Shift+D)" onClick={() => void openDaily()}>
+            <CalendarDays size={15} />
+            <span>Today</span>
+          </button>
+        )}
         {counts.conflicts > 0 && (
           <button
             className={`nav-row conflicts${view === 'conflicts' ? ' active' : ''}`}
@@ -267,7 +275,7 @@ export function Sidebar() {
             <span className="nav-count">{counts.conflicts}</span>
           </button>
         )}
-        {NAV.map(({ view: v, icon: Icon, label, hint }) => (
+        {NAV.filter(({ view: v }) => (v !== 'inbox' || showInbox) && (v !== 'recent' || showRecent)).map(({ view: v, icon: Icon, label, hint }) => (
           <button key={v} className={`nav-row${view === v ? ' active' : ''}`} title={hint} onClick={() => setView(view === v ? null : v)}>
             <Icon size={15} />
             <span>{label}</span>

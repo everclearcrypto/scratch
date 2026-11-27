@@ -29,20 +29,39 @@ pub fn request_quit(app: &AppHandle) {
     });
 }
 
-pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+/// The tray menu. `daily` adds the today's-scratchpad entries (off in Settings → Layout).
+fn tray_menu(app: &AppHandle, daily: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let open = item("open", "Open Scratch")?;
     let new_note = item("new-note", "New note")?;
     let capture = item("quick-capture", "Quick capture")?;
     let clip = item("clipboard-note", "New note from clipboard")?;
     let append = item("append-clipboard", "Append clipboard to today's note")?;
-    let daily = item("daily", "Today's scratchpad")?;
+    let today = item("daily", "Today's scratchpad")?;
     let reopen = item("reopen", "Reopen last closed note")?;
     let settings = item("settings", "Settings")?;
     let quit = item("quit", "Exit Scratch")?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &sep1, &new_note, &capture, &clip, &append, &daily, &reopen, &sep2, &settings, &quit])?;
+    if daily {
+        Menu::with_items(app, &[&open, &sep1, &new_note, &capture, &clip, &append, &today, &reopen, &sep2, &settings, &quit])
+    } else {
+        Menu::with_items(app, &[&open, &sep1, &new_note, &capture, &clip, &reopen, &sep2, &settings, &quit])
+    }
+}
+
+/// Called by the UI at start and when the Today setting changes.
+#[tauri::command]
+pub fn set_tray_daily(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let menu = tray_menu(&app, enabled).map_err(|e| e.to_string())?;
+    if let Some(tray) = app.tray_by_id("scratch") {
+        tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app, true)?;
 
     let mut tray = TrayIconBuilder::with_id("scratch")
         .tooltip("Scratch")

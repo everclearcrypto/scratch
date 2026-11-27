@@ -1502,3 +1502,16 @@ code.path {
   display: block;
   margin-top: 2px;
 }
+
+/* Archive button beside close (tabs, sidebar rows) */
+.tab-archive,
+.row-archive {
+  margin-right: -3px;
+}
+.tab.active:not(:hover) .tab-archive {
+  opacity: 0;
+}
+.tab-archive:hover,
+.row-archive:hover {
+  color: var(--accent-text);
+}

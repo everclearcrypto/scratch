@@ -249,6 +249,7 @@ pub fn run() {
             system::hide_main,
             system::quit_app,
             system::prepare_update,
+            system::set_tray_daily,
             system::set_capture_shortcut,
             system::read_clipboard,
             datacmd::create_backup,

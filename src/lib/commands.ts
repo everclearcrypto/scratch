@@ -33,7 +33,7 @@ export function allCommands(): Command[] {
   const cmds: Command[] = [
     { id: 'new', label: 'New note', group: 'Notes', shortcut: 'Ctrl+N', run: () => s.newNote() },
     { id: 'new-plain', label: 'New plain-text note', group: 'Notes', shortcut: 'Ctrl+Shift+N', run: () => s.newNote('plain') },
-    { id: 'daily', label: "Open today's scratchpad", group: 'Notes', shortcut: 'Ctrl+Shift+D', keywords: 'daily journal date', run: () => void openDaily() },
+    ...(settings.showToday ? [{ id: 'daily', label: "Open today's scratchpad", group: 'Notes', shortcut: 'Ctrl+Shift+D', keywords: 'daily journal date', run: () => void openDaily() }] : []),
     { id: 'clip', label: 'New note from clipboard', group: 'Notes', keywords: 'paste', run: () => void newNoteFromClipboard() },
     { id: 'reopen', label: 'Reopen last closed note', group: 'Notes', shortcut: 'Ctrl+Shift+T', keywords: 'undo close', run: () => s.reopenClosed() },
     { id: 'jump', label: 'Jump to a note…', group: 'Notes', shortcut: 'Ctrl+P', keywords: 'switch open find', run: () => s.setSwitcher(true) },
@@ -41,7 +41,7 @@ export function allCommands(): Command[] {
     { id: 'open-files', label: 'Open .txt / .md files…', group: 'Notes', shortcut: 'Ctrl+O', keywords: 'import', run: () => void openFiles() },
     { id: 'import-npp', label: 'Import Notepad++ tabs…', group: 'Notes', keywords: 'notepad', run: () => ui.setImport(true) },
     ...useTemplates.getState().list.map((t) => ({ id: `tpl-${t.id}`, label: `New from template: ${t.name}`, group: 'Notes', keywords: 'template', run: () => newFromTemplate(t.id) })),
-    ...(['inbox', 'library', 'recent', 'tags', 'archive', 'trash'] as const).map((v) => ({
+    ...(['inbox', 'library', 'recent', 'tags', 'archive', 'trash'] as const).filter((v) => (v !== 'inbox' || settings.showInbox) && (v !== 'recent' || settings.showRecent)).map((v) => ({
       id: `view-${v}`,
       label: `Show ${v === 'recent' ? 'Recently closed' : v[0].toUpperCase() + v.slice(1)}`,
       group: 'Go to',

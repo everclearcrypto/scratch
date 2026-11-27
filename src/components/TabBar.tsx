@@ -10,6 +10,8 @@ import { displayTitle } from '../lib/notes';
 import { useMenu } from './ContextMenu';
 import { noteMenu } from './noteMenu';
 import { NoteIcon } from './NoteIcon';
+import { ArchiveButton } from './ArchiveButton';
+import { useSettings } from '../state/settings';
 import { RenameInput } from './RenameInput';
 import { useUi } from './uiStore';
 
@@ -73,6 +75,7 @@ function Tab({ id }: { id: string }) {
       ) : (
         <span className={`tab-title${note.title === null && !note.plain.trim() ? ' untitled' : ''}`}>{title}</span>
       )}
+      {!note.pinned && <ArchiveButton id={id} title={title} className="tab-close tab-archive" />}
       {note.pinned ? (
         <Pin size={11} className="tab-pin" />
       ) : (
@@ -108,7 +111,9 @@ export function NewNoteButton({ compact }: { compact?: boolean }) {
             { label: 'Plain text note', icon: <FileType2 size={15} />, shortcut: 'Ctrl+Shift+N', onSelect: () => newNote('plain') },
             { kind: 'sep' },
             { label: 'Note from clipboard', icon: <ClipboardPaste size={15} />, onSelect: () => void newNoteFromClipboard() },
-            { label: "Today's scratchpad", icon: <CalendarDays size={15} />, shortcut: 'Ctrl+Shift+D', onSelect: () => void openDaily() },
+            ...(useSettings.getState().showToday
+              ? [{ label: "Today's scratchpad", icon: <CalendarDays size={15} />, shortcut: 'Ctrl+Shift+D', onSelect: () => void openDaily() }]
+              : []),
             ...(useTemplates.getState().list.length ? [{ kind: 'sep' as const }] : []),
             ...useTemplates.getState().list.map((t) => ({ label: t.name, icon: <LayoutTemplate size={15} />, onSelect: () => newFromTemplate(t.id) })),
           ]);
