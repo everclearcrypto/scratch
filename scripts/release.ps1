@@ -75,7 +75,9 @@ if ($DryRun) { return }
 # --- Publish on GitHub ---
 $token = $env:GITHUB_TOKEN
 if (-not $token) {
-  $cred = "protocol=https`nhost=github.com`n`n" | git credential fill 2>$null
+  # Git keys the stored credential by the user named in the remote URL, if any.
+  $user = if ((git remote get-url origin) -match '^https://([^@/]+)@github\.com/') { "username=$($Matches[1])`n" } else { '' }
+  $cred = "protocol=https`nhost=github.com`n$user`n" | git credential fill 2>$null
   $token = ($cred | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
 }
 if (-not $token) { throw 'No GitHub token: set $env:GITHUB_TOKEN or sign in to git for github.com.' }
