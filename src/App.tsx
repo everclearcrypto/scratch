@@ -13,7 +13,8 @@ import { ImportDialog } from './components/ImportDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { VersionHistory } from './components/VersionHistory';
 import { useUi } from './components/uiStore';
-import { ConfirmDialog, Lightbox } from './components/Overlays';
+import { ConfirmDialog, Lightbox, PromptDialog } from './components/Overlays';
+import { CompareDialog } from './components/Conflicts';
 import { insertTimestamp, openDaily } from './lib/daily';
 
 function useGlobalShortcuts() {
@@ -111,6 +112,8 @@ export default function App() {
       <SaveDialog />
       <VersionHistory />
       <ConfirmDialog />
+      <PromptDialog />
+      <CompareDialog />
       <Lightbox />
       <Toast />
     </div>

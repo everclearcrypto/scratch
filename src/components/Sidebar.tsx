@@ -2,7 +2,9 @@ import { useMemo, useRef } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Archive, CalendarDays, Clock, Inbox, Library, Pin, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
+import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Library, Pencil, Pin, Plus, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
+import { createLibrary, renameLibrary, switchLibrary, useLibraries } from '../state/libraries';
+import { useSync } from '../persist/sync';
 import { openDaily } from '../lib/daily';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
@@ -84,7 +86,7 @@ function useCounts(): Record<BrowserView, number> {
   const openIds = useStore((s) => s.openIds);
   const closed = useStore((s) => s.closedStack);
   return useMemo(() => {
-    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0 };
+    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0 };
     const open = new Set(openIds);
     const tags = new Set<string>();
     for (const n of Object.values(notes)) {
@@ -93,11 +95,65 @@ function useCounts(): Record<BrowserView, number> {
       else if (n.status === 'archived') c.archive++;
       else if (n.status === 'trashed') c.trash++;
       if (n.status !== 'trashed') n.tags.forEach((t) => tags.add(t.toLowerCase()));
+      if (n.conflictOf && n.status !== 'trashed') c.conflicts++;
     }
     c.recent = closed.filter((id) => notes[id] && notes[id].status !== 'trashed').length;
     c.tags = tags.size;
     return c;
   }, [notes, openIds, closed]);
+}
+
+/** Active library; click to switch, create or rename libraries. */
+function LibraryChip() {
+  const { active, libraries } = useLibraries();
+  const syncOn = useSync((s) => s.state !== 'off');
+  const showMenu = useMenu((s) => s.show);
+  const current = libraries.find((l) => l.id === active);
+  return (
+    <button
+      className="library-chip"
+      title={syncOn ? 'Library (synced) — click to switch' : 'Library (this PC only) — click to switch'}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        showMenu(r.left, r.top - 8 - (libraries.length + 3) * 32, [
+          ...libraries.map((l) => ({
+            label: l.name,
+            icon: l.id === active ? <Check size={15} /> : <span />,
+            onSelect: () => void switchLibrary(l.id),
+          })),
+          { kind: 'sep' as const },
+          {
+            label: 'New library…',
+            icon: <Plus size={15} />,
+            onSelect: () =>
+              useUi.getState().askText({
+                title: 'New library',
+                label: 'Name (e.g. Work)',
+                confirmLabel: 'Create & switch',
+                onSubmit: (name) => void createLibrary(name).then((lib) => switchLibrary(lib.id)),
+              }),
+          },
+          {
+            label: `Rename “${current?.name ?? ''}”…`,
+            icon: <Pencil size={15} />,
+            onSelect: () =>
+              useUi.getState().askText({
+                title: 'Rename library',
+                label: 'Name',
+                initial: current?.name,
+                confirmLabel: 'Rename',
+                onSubmit: (name) => void renameLibrary(active, name),
+              }),
+          },
+        ]);
+      }}
+    >
+      <span className="library-dot" />
+      <span className="library-name">{current?.name ?? 'Personal'}</span>
+      {syncOn ? <Cloud size={12} className="library-sync" /> : <HardDrive size={12} className="library-sync" />}
+      <ChevronsUpDown size={12} className="library-sync" />
+    </button>
+  );
 }
 
 export function Sidebar() {
@@ -155,6 +211,17 @@ export function Sidebar() {
           <CalendarDays size={15} />
           <span>Today</span>
         </button>
+        {counts.conflicts > 0 && (
+          <button
+            className={`nav-row conflicts${view === 'conflicts' ? ' active' : ''}`}
+            title="Notes edited on two PCs at once"
+            onClick={() => setView(view === 'conflicts' ? null : 'conflicts')}
+          >
+            <GitCompare size={15} />
+            <span>Conflicts</span>
+            <span className="nav-count">{counts.conflicts}</span>
+          </button>
+        )}
         {NAV.map(({ view: v, icon: Icon, label, hint }) => (
           <button key={v} className={`nav-row${view === v ? ' active' : ''}`} title={hint} onClick={() => setView(view === v ? null : v)}>
             <Icon size={15} />
@@ -165,11 +232,7 @@ export function Sidebar() {
       </div>
 
       <div className="side-foot">
-        <div className="library-chip" title="Active library">
-          <span className="library-dot" />
-          <span className="library-name">Personal</span>
-          <HardDrive size={12} className="library-sync" />
-        </div>
+        <LibraryChip />
       </div>
 
       <div

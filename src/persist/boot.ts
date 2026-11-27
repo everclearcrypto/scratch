@@ -4,11 +4,13 @@ import { isTauri, nativeWindow } from '../lib/platform';
 import { useSettings } from '../state/settings';
 import type { Note } from '../types';
 import { backend, type NoteRow } from './backend';
-import { flushAll, startAutosave } from './autosave';
+import { flushAll, knownHlc, startAutosave } from './autosave';
 import { startSystem } from './system';
 import { startBackups } from './backups';
+import { startSync } from './sync';
+import { loadLibraries } from '../state/libraries';
 
-function rowToNote(r: NoteRow, content: string | undefined): Note {
+export function rowToNote(r: NoteRow, content: string | undefined): Note {
   const base: Note = {
     id: r.id,
     title: r.title,
@@ -27,6 +29,8 @@ function rowToNote(r: NoteRow, content: string | undefined): Note {
     prevStatus: r.prevStatus,
     hasImages: r.hasImages,
     syntax: r.syntax,
+    conflictOf: r.conflictOf,
+    conflictDevice: r.conflictDevice,
     loaded: false,
   };
   if (content === undefined) return base;
@@ -43,6 +47,7 @@ export async function boot() {
     return;
   }
 
+  await loadLibraries();
   const [rows, wsRaw] = await Promise.all([backend.loadIndex(), backend.getKv('workspace')]);
   let ws: Partial<Workspace> = {};
   try {
@@ -51,6 +56,7 @@ export async function boot() {
     /* fall back to an empty workspace; notes are untouched */
   }
   const known = new Set(rows.map((r) => r.id));
+  rows.forEach((r) => r.contentHlc && knownHlc.set(r.id, r.contentHlc));
   const openIds = (ws.openIds ?? []).filter((id) => known.has(id));
   const contents = openIds.length ? await backend.loadContents(openIds) : {};
   useStore.getState().load(
@@ -64,6 +70,7 @@ export async function boot() {
 
   startAutosave();
   startBackups();
+  startSync();
 
   // Optional Trash retention (Settings → Data). Off unless the user turns it on.
   const days = useSettings.getState().trashRetentionDays;

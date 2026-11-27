@@ -18,7 +18,9 @@ use crate::{db, now_ms, AppState};
 fn backup_dir(state: &AppState, dir: Option<String>) -> PathBuf {
     match dir.filter(|d| !d.trim().is_empty()) {
         Some(d) => PathBuf::from(d),
-        None => state.data_dir.join("backups"),
+        // Personal keeps the original folder; other libraries get their own.
+        None if state.lib_id() == "personal" => state.data_dir.join("backups"),
+        None => state.data_dir.join("backups").join(state.lib_id()),
     }
 }
 
@@ -48,7 +50,7 @@ fn run_backup(app: &AppHandle, state: &AppState, dir: &Path, kind: &str, stamp: 
         snapshot: &snap,
         notes,
         revisions,
-        library_dir: &state.library_dir,
+        library_dir: &state.lib_dir(),
         settings_file: &state.data_dir.join("settings.json"),
         dest: &dest,
         kind,
@@ -133,7 +135,7 @@ pub async fn pick_folder(app: AppHandle, title: String) -> Result<Option<String>
 #[tauri::command]
 pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: String, stamp: String) -> Result<Manifest, String> {
     let stamp = clean_stamp(&stamp);
-    let lib = state.library_dir.clone();
+    let lib = state.lib_dir();
     let lib_name = lib.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "library".into());
     let staging = lib.with_file_name(format!("{lib_name}.restoring"));
     let _ = fs::remove_dir_all(&staging);

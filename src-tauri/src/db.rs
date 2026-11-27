@@ -10,7 +10,7 @@ use std::time::Duration;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
@@ -98,6 +98,28 @@ INSERT INTO notes_fts (id, title, body, tags)
 /// v3: per-note syntax mode for plain-text notes.
 const SCHEMA_V3: &str = "ALTER TABLE notes ADD COLUMN syntax TEXT;";
 
+/// v4: sync. Per-field-group clocks, sync ancestry, conflict copies.
+/// Existing data gets clocks derived from its timestamps.
+const SCHEMA_V4: &str = r#"
+ALTER TABLE notes ADD COLUMN clocks TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE notes ADD COLUMN content_base TEXT;
+ALTER TABLE notes ADD COLUMN conflict_of TEXT;
+ALTER TABLE notes ADD COLUMN conflict_device TEXT;
+ALTER TABLE tags ADD COLUMN hlc TEXT NOT NULL DEFAULT '';
+ALTER TABLE tombstones ADD COLUMN hlc TEXT NOT NULL DEFAULT '';
+UPDATE notes SET clocks = json_object(
+    'content', printf('%013d:0000:legacy', updated_at),
+    'title',   printf('%013d:0000:legacy', updated_at),
+    'status',  printf('%013d:0000:legacy', updated_at),
+    'tags',    printf('%013d:0000:legacy', updated_at),
+    'style',   printf('%013d:0000:legacy', updated_at));
+UPDATE tags SET hlc = printf('%013d:0000:legacy', created_at);
+UPDATE tombstones SET hlc = printf('%013d:0000:legacy', deleted_at);
+"#;
+
+/// Field groups that merge independently during sync.
+pub const GROUPS: [&str; 5] = ["content", "title", "status", "tags", "style"];
+
 pub fn open(path: &Path) -> Result<Connection, String> {
     let conn = Connection::open(path).map_err(|e| format!("open database: {e}"))?;
     configure(&conn)?;
@@ -144,6 +166,9 @@ pub fn migrate(conn: &Connection, path: Option<&Path>) -> Result<(), String> {
     if version < 3 {
         tx.execute_batch(SCHEMA_V3).map_err(|e| format!("schema v3: {e}"))?;
     }
+    if version < 4 {
+        tx.execute_batch(SCHEMA_V4).map_err(|e| format!("schema v4: {e}"))?;
+    }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
@@ -169,6 +194,11 @@ pub struct NoteMeta {
     pub has_images: bool,
     pub tags: Vec<String>,
     pub syntax: Option<String>,
+    /// Clock of the current content; the UI sends it back as `baseHlc`.
+    pub content_hlc: Option<String>,
+    /// Set on conflict copies: the note this copy came from, and where.
+    pub conflict_of: Option<String>,
+    pub conflict_device: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -200,9 +230,13 @@ pub struct NoteSave {
     pub search_title: String,
     #[serde(default)]
     pub syntax: Option<String>,
+    /// Content clock the editor started from. A save whose base is older than
+    /// what's stored (e.g. sync changed the note meanwhile) becomes a conflict copy.
+    #[serde(default)]
+    pub base_hlc: Option<String>,
 }
 
-fn tags_by_note(conn: &Connection) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+pub(crate) fn tags_by_note(conn: &Connection) -> rusqlite::Result<HashMap<String, Vec<String>>> {
     let mut stmt = conn.prepare(
         "SELECT nt.note_id, t.name FROM note_tags nt JOIN tags t ON t.id = nt.tag_id ORDER BY t.name COLLATE NOCASE",
     )?;
@@ -218,7 +252,8 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
     let mut tags = tags_by_note(conn)?;
     let mut stmt = conn.prepare(
         "SELECT id, title, untitled_number, format, plain_text, status, pinned, color,
-                created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax
+                created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax,
+                json_extract(clocks, '$.content'), conflict_of, conflict_device
          FROM notes ORDER BY updated_at DESC",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -239,6 +274,9 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
             has_images: r.get::<_, i64>(13)? != 0,
             tags: Vec::new(),
             syntax: r.get(14)?,
+            content_hlc: r.get(15)?,
+            conflict_of: r.get(16)?,
+            conflict_device: r.get(17)?,
         })
     })?;
     rows.map(|r| {
@@ -277,7 +315,7 @@ fn ensure_tag(tx: &Transaction<'_>, name: &str, now: i64) -> rusqlite::Result<St
     Ok(id)
 }
 
-fn set_note_tags(tx: &Transaction<'_>, note_id: &str, tags: &[String], now: i64) -> rusqlite::Result<()> {
+pub(crate) fn set_note_tags(tx: &Transaction<'_>, note_id: &str, tags: &[String], now: i64) -> rusqlite::Result<()> {
     tx.execute("DELETE FROM note_tags WHERE note_id = ?1", [note_id])?;
     for name in tags.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
         let tag_id = ensure_tag(tx, name, now)?;
@@ -286,7 +324,7 @@ fn set_note_tags(tx: &Transaction<'_>, note_id: &str, tags: &[String], now: i64)
     Ok(())
 }
 
-fn index_note(tx: &Transaction<'_>, id: &str, title: &str, body: &str, tags: &str) -> rusqlite::Result<()> {
+pub(crate) fn index_note(tx: &Transaction<'_>, id: &str, title: &str, body: &str, tags: &str) -> rusqlite::Result<()> {
     tx.execute("DELETE FROM notes_fts WHERE id = ?1", [id])?;
     tx.execute(
         "INSERT INTO notes_fts (id, title, body, tags) VALUES (?1, ?2, ?3, ?4)",
@@ -307,19 +345,195 @@ fn reindex_tags_for(tx: &Transaction<'_>, note_ids: &[String]) -> rusqlite::Resu
     Ok(())
 }
 
+/// This device's id (created once, stored in the library).
+pub fn device_id(conn: &Connection) -> rusqlite::Result<String> {
+    if let Some(id) = get_kv(conn, "device_id")? {
+        return Ok(id);
+    }
+    use sha2::{Digest, Sha256};
+    let seed = format!(
+        "{}|{}|{:?}",
+        std::env::var("COMPUTERNAME").unwrap_or_default(),
+        std::process::id(),
+        std::time::SystemTime::now()
+    );
+    let id: String = Sha256::digest(seed.as_bytes()).iter().take(6).map(|b| format!("{b:02x}")).collect();
+    set_kv(conn, "device_id", &id)?;
+    Ok(id)
+}
+
+/// What the stored row looks like before a save (for change detection).
+pub(crate) struct StoredNote {
+    pub content: String,
+    pub plain_text: String,
+    pub format: String,
+    pub syntax: Option<String>,
+    pub has_images: bool,
+    pub title: Option<String>,
+    pub untitled_number: i64,
+    pub status: String,
+    pub prev_status: Option<String>,
+    pub trashed_at: Option<i64>,
+    pub pinned: bool,
+    pub color: Option<String>,
+    pub clocks: std::collections::BTreeMap<String, String>,
+    pub tags: Vec<String>,
+    /// Content clock last shared through sync (common ancestor).
+    pub content_base: Option<String>,
+}
+
+pub(crate) fn load_stored(conn: &Connection, id: &str) -> rusqlite::Result<Option<StoredNote>> {
+    let row = conn
+        .query_row(
+            "SELECT content, plain_text, format, syntax, has_images, title, untitled_number, status, prev_status,
+                    trashed_at, pinned, color, clocks, content_base FROM notes WHERE id = ?1",
+            [id],
+            |r| {
+                Ok(StoredNote {
+                    content: r.get(0)?,
+                    plain_text: r.get(1)?,
+                    format: r.get(2)?,
+                    syntax: r.get(3)?,
+                    has_images: r.get::<_, i64>(4)? != 0,
+                    title: r.get(5)?,
+                    untitled_number: r.get(6)?,
+                    status: r.get(7)?,
+                    prev_status: r.get(8)?,
+                    trashed_at: r.get(9)?,
+                    pinned: r.get::<_, i64>(10)? != 0,
+                    color: r.get(11)?,
+                    clocks: serde_json::from_str(&r.get::<_, String>(12)?).unwrap_or_default(),
+                    tags: Vec::new(),
+                    content_base: r.get(13)?,
+                })
+            },
+        )
+        .optional()?;
+    let Some(mut s) = row else { return Ok(None) };
+    s.tags = conn
+        .prepare("SELECT t.name FROM note_tags nt JOIN tags t ON t.id = nt.tag_id WHERE nt.note_id = ?1 ORDER BY t.name COLLATE NOCASE")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(Some(s))
+}
+
+pub(crate) fn norm_tags(tags: &[String]) -> Vec<String> {
+    let mut v: Vec<String> = tags.iter().map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty()).collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Same incoming text always maps to the same copy id, so a copy is never duplicated.
+pub(crate) fn conflict_id(note_id: &str, content: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let h = Sha256::digest(format!("{note_id}\u{0}{content}").as_bytes());
+    format!("conflict-{}", h.iter().take(8).map(|b| format!("{b:02x}")).collect::<String>())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn insert_conflict_copy(
+    tx: &Transaction<'_>,
+    copy_id: &str,
+    of: &str,
+    device: &str,
+    title: &str,
+    format: &str,
+    content: &str,
+    plain: &str,
+    hlc: &str,
+    now: i64,
+) -> rusqlite::Result<bool> {
+    let clocks = serde_json::to_string(&GROUPS.iter().map(|g| (g.to_string(), hlc.to_string())).collect::<std::collections::BTreeMap<_, _>>())
+        .unwrap_or_else(|_| "{}".into());
+    let n = tx.execute(
+        "INSERT OR IGNORE INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned, color,
+                                      created_at, updated_at, opened_at, has_images, clocks, conflict_of, conflict_device, rev)
+         VALUES (?1, ?2, 1, ?3, ?4, ?5, 'scratch', 0, 'orange', ?6, ?6, ?6, ?7, ?8, ?9, ?10, 1)",
+        params![copy_id, title, format, content, plain, now, content.contains("\"type\":\"image\"") as i64, clocks, of, device],
+    )?;
+    if n > 0 {
+        index_note(tx, copy_id, title, plain, "")?;
+    }
+    Ok(n > 0)
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveOutcome {
+    /// Content clock of each saved note (the UI's next `baseHlc`).
+    pub hlcs: HashMap<String, String>,
+    /// Conflict copies created because a save was based on outdated text.
+    pub conflicts: Vec<String>,
+}
+
 /// Upsert a batch of notes in one transaction, keep tags and the search index
-/// in step, and take a revision snapshot when the rules say so.
-pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqlite::Result<()> {
+/// in step, stamp clocks on changed field groups, and take a revision snapshot
+/// when the rules say so.
+pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqlite::Result<SaveOutcome> {
+    let node = device_id(conn)?;
     let tx = conn.transaction()?;
-    for n in notes {
-        if let Some(new_content) = &n.content {
-            auto_snapshot(&tx, n, new_content, now)?;
+    let hlc = crate::hlc::tick(&tx, &node, now)?;
+    let mut out = SaveOutcome::default();
+    for original in notes {
+        let mut n = original.clone();
+        let prev = load_stored(&tx, &n.id)?;
+
+        // A save from an editor that started from older text than what is stored
+        // (sync or another window changed it meanwhile): keep the stored text and
+        // save this one as a conflict copy, so neither is lost.
+        if let (Some(p), Some(new_c), Some(base)) = (&prev, &n.content, &n.base_hlc) {
+            let current = p.clocks.get("content").cloned().unwrap_or_default();
+            if !current.is_empty() && &current != base && new_c != &p.content {
+                let copy_id = conflict_id(&n.id, new_c);
+                let title = format!("{} (conflict copy)", if n.search_title.is_empty() { "Note" } else { &n.search_title });
+                if insert_conflict_copy(&tx, &copy_id, &n.id, "this PC", &title, &n.format, new_c, &n.plain_text, &hlc, now)? {
+                    out.conflicts.push(copy_id);
+                }
+                n.content = None;
+                n.plain_text = p.plain_text.clone();
+                n.format = p.format.clone();
+                n.syntax = p.syntax.clone();
+                n.has_images = p.has_images;
+            }
         }
+
+        if let Some(new_content) = &n.content {
+            auto_snapshot(&tx, &n, new_content, now)?;
+        }
+
+        let mut clocks = prev.as_ref().map(|p| p.clocks.clone()).unwrap_or_default();
+        let mut bump = |g: &str| {
+            clocks.insert(g.to_string(), hlc.clone());
+        };
+        match &prev {
+            None => GROUPS.iter().for_each(|g| bump(g)),
+            Some(p) => {
+                if n.content.as_ref().is_some_and(|c| c != &p.content) || n.format != p.format || n.syntax != p.syntax {
+                    bump("content");
+                }
+                if n.title != p.title || n.untitled_number != p.untitled_number {
+                    bump("title");
+                }
+                if n.status != p.status || n.prev_status != p.prev_status || n.trashed_at != p.trashed_at {
+                    bump("status");
+                }
+                if norm_tags(&n.tags) != norm_tags(&p.tags) {
+                    bump("tags");
+                }
+                if n.pinned != p.pinned || n.color != p.color {
+                    bump("style");
+                }
+            }
+        }
+        let clocks_json = serde_json::to_string(&clocks).unwrap_or_else(|_| "{}".into());
+
         tx.execute(
             "INSERT INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned,
-                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, rev)
-             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 1)
+                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, rev)
+             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 1)
              ON CONFLICT(id) DO UPDATE SET
+                clocks = excluded.clocks,
                 title = excluded.title,
                 untitled_number = excluded.untitled_number,
                 format = excluded.format,
@@ -351,14 +565,17 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 n.trashed_at,
                 n.prev_status,
                 n.has_images as i64,
-                n.syntax
+                n.syntax,
+                clocks_json
             ],
         )?;
         set_note_tags(&tx, &n.id, &n.tags, now)?;
         let title = if n.search_title.is_empty() { n.title.clone().unwrap_or_default() } else { n.search_title.clone() };
         index_note(&tx, &n.id, &title, &n.plain_text, &n.tags.join(" "))?;
+        out.hlcs.insert(n.id.clone(), clocks.get("content").cloned().unwrap_or_default());
     }
-    tx.commit()
+    tx.commit()?;
+    Ok(out)
 }
 
 /// Snapshot the stored content before it is overwritten, when:
@@ -395,7 +612,7 @@ fn auto_snapshot(tx: &Transaction<'_>, n: &NoteSave, new_content: &str, now: i64
 }
 
 #[allow(clippy::too_many_arguments)]
-fn insert_revision(
+pub(crate) fn insert_revision(
     tx: &Transaction<'_>,
     note_id: &str,
     now: i64,
@@ -452,18 +669,26 @@ fn prune_revisions(tx: &Transaction<'_>, note_id: &str, now: i64) -> rusqlite::R
 /// Permanent delete (discarded empty scratchpads, Delete forever, Empty trash).
 /// Leaves a tombstone so a future sync cannot resurrect it.
 pub fn delete_notes(conn: &mut Connection, ids: &[String], now: i64) -> rusqlite::Result<()> {
+    let node = device_id(conn)?;
     let tx = conn.transaction()?;
+    let hlc = crate::hlc::tick(&tx, &node, now)?;
     for id in ids {
-        tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
-        tx.execute("DELETE FROM revisions WHERE note_id = ?1", [id])?;
-        tx.execute("DELETE FROM note_tags WHERE note_id = ?1", [id])?;
-        tx.execute("DELETE FROM notes_fts WHERE id = ?1", [id])?;
+        purge_note(&tx, id)?;
         tx.execute(
-            "INSERT OR REPLACE INTO tombstones (id, kind, deleted_at) VALUES (?1, 'note', ?2)",
-            params![id, now],
+            "INSERT OR REPLACE INTO tombstones (id, kind, deleted_at, hlc) VALUES (?1, 'note', ?2, ?3)",
+            params![id, now, hlc],
         )?;
     }
     tx.commit()
+}
+
+/// Remove a note and everything hanging off it (no tombstone).
+pub(crate) fn purge_note(tx: &Transaction<'_>, id: &str) -> rusqlite::Result<()> {
+    tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
+    tx.execute("DELETE FROM revisions WHERE note_id = ?1", [id])?;
+    tx.execute("DELETE FROM note_tags WHERE note_id = ?1", [id])?;
+    tx.execute("DELETE FROM notes_fts WHERE id = ?1", [id])?;
+    Ok(())
 }
 
 /// Ids of notes that have been in the Trash longer than `older_than_ms`.
@@ -579,8 +804,18 @@ pub fn list_tags(conn: &Connection) -> rusqlite::Result<Vec<TagInfo>> {
     .collect()
 }
 
-pub fn set_tag_color(conn: &Connection, name: &str, color: Option<&str>) -> rusqlite::Result<()> {
-    conn.execute("UPDATE tags SET color = ?2 WHERE name = ?1", params![name, color])?;
+pub fn set_tag_color(conn: &Connection, name: &str, color: Option<&str>, now: i64) -> rusqlite::Result<()> {
+    let hlc = crate::hlc::tick(conn, &device_id(conn)?, now)?;
+    conn.execute("UPDATE tags SET color = ?2, hlc = ?3 WHERE name = ?1", params![name, color, hlc])?;
+    Ok(())
+}
+
+/// Mark the tag lists of these notes as changed (so renames/deletes sync).
+fn bump_tags(tx: &Transaction<'_>, ids: &[String], now: i64) -> rusqlite::Result<()> {
+    let hlc = crate::hlc::tick(tx, &device_id(tx)?, now)?;
+    for id in ids {
+        tx.execute("UPDATE notes SET clocks = json_set(clocks, '$.tags', ?2) WHERE id = ?1", params![id, hlc])?;
+    }
     Ok(())
 }
 
@@ -614,13 +849,13 @@ pub fn rename_tag(conn: &mut Connection, from: &str, to: &str, now: i64) -> rusq
             tx.execute("UPDATE tags SET name = ?2 WHERE id = ?1", params![from_id, to])?;
         }
     }
-    let _ = now;
+    bump_tags(&tx, &affected, now)?;
     reindex_tags_for(&tx, &affected)?;
     tx.commit()
 }
 
 /// Remove a tag from every note and delete it. Notes themselves are untouched.
-pub fn delete_tag(conn: &mut Connection, name: &str) -> rusqlite::Result<()> {
+pub fn delete_tag(conn: &mut Connection, name: &str, now: i64) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
     let Some(id) = tx.query_row("SELECT id FROM tags WHERE name = ?1", [name], |r| r.get::<_, String>(0)).optional()? else {
         return Ok(());
@@ -631,6 +866,7 @@ pub fn delete_tag(conn: &mut Connection, name: &str) -> rusqlite::Result<()> {
         .collect::<Result<_, _>>()?;
     tx.execute("DELETE FROM note_tags WHERE tag_id = ?1", [&id])?;
     tx.execute("DELETE FROM tags WHERE id = ?1", [&id])?;
+    bump_tags(&tx, &affected, now)?;
     reindex_tags_for(&tx, &affected)?;
     tx.commit()
 }
@@ -719,6 +955,7 @@ mod tests {
             tags: vec![],
             search_title: String::new(),
             syntax: None,
+            base_hlc: None,
         }
     }
 
@@ -831,7 +1068,7 @@ mod tests {
         let b = idx.iter().find(|n| n.id == "b").unwrap();
         assert_eq!(b.tags, vec!["FFXIV"]);
 
-        delete_tag(&mut c, "Reference").unwrap();
+        delete_tag(&mut c, "Reference", 2).unwrap();
         let a = load_index(&c).unwrap().into_iter().find(|n| n.id == "a").unwrap();
         assert_eq!(a.tags, vec!["FFXIV"]);
         assert_eq!(load_contents(&c, &["a".into()]).unwrap()["a"], "alpha");

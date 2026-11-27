@@ -16,6 +16,7 @@ import { Browser } from './Browser';
 import { TagChip } from './TagInput';
 import { PlainToolbar } from './PlainToolbar';
 import { FindBar } from './FindBar';
+import { ConflictBanner } from './Conflicts';
 
 /** How many recently used notes keep a live editor (preserves undo, cursor, scroll). */
 const LIVE_EDITORS = 8;
@@ -103,6 +104,7 @@ export function Workspace() {
             ) : (
               <div className="toolbar" />
             ))}
+          {activeNote?.conflictOf && <ConflictBanner note={activeNote} />}
           <FindBar />
           {activeNote && activeNote.tags.length > 0 && (
             <div className="tag-bar">

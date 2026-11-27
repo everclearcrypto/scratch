@@ -69,3 +69,44 @@ export function Lightbox() {
     </div>
   );
 }
+
+/** Single text field dialog (naming a library, etc.). */
+export function PromptDialog() {
+  const req = useUi((s) => s.prompt);
+  const close = () => useUi.getState().askText(null);
+  if (!req) return null;
+  return (
+    <div className="overlay" onMouseDown={close}>
+      <form
+        className="modal small confirm"
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === 'Escape' && close()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = String(new FormData(e.currentTarget).get('value') ?? '').trim();
+          if (!v) return;
+          close();
+          req.onSubmit(v);
+        }}
+      >
+        <div className="drawer-head">
+          <h2>{req.title}</h2>
+        </div>
+        <div className="form">
+          <label>
+            <span>{req.label}</span>
+            <input name="value" autoFocus defaultValue={req.initial ?? ''} />
+          </label>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary">
+            {req.confirmLabel}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search';
+export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts';
 
 export interface ConfirmRequest {
   title: string;
@@ -11,6 +11,14 @@ export interface ConfirmRequest {
   onConfirm: () => void;
   /** Runs when the cancel button (not Esc / outside click) is chosen. */
   onCancel?: () => void;
+}
+
+export interface PromptRequest {
+  title: string;
+  label: string;
+  initial?: string;
+  confirmLabel: string;
+  onSubmit: (value: string) => void;
 }
 
 /** Transient UI state that is never persisted. */
@@ -28,6 +36,9 @@ export const useUi = create<{
   /** Find bar: closed, find only, or find + replace. `seed` prefills the search. */
   find: { mode: 'find' | 'replace'; seed: string; nonce: number } | null;
   confirm: ConfirmRequest | null;
+  prompt: PromptRequest | null;
+  /** Conflict copy being compared with its original. */
+  compareId: string | null;
   /** Image shown full size. */
   lightbox: string | null;
   setSettings: (open: boolean) => void;
@@ -38,6 +49,8 @@ export const useUi = create<{
   openFind: (mode: 'find' | 'replace', seed?: string) => void;
   closeFind: () => void;
   ask: (req: ConfirmRequest | null) => void;
+  askText: (req: PromptRequest | null) => void;
+  setCompare: (id: string | null) => void;
   setLightbox: (src: string | null) => void;
 }>((set) => ({
   settingsOpen: false,
@@ -48,6 +61,8 @@ export const useUi = create<{
   historyId: null,
   find: null,
   confirm: null,
+  prompt: null,
+  compareId: null,
   lightbox: null,
   setSettings: (open) => set({ settingsOpen: open }),
   setImport: (open) => set({ importOpen: open }),
@@ -57,5 +72,7 @@ export const useUi = create<{
   openFind: (mode, seed = '') => set({ find: { mode, seed, nonce: Date.now() } }),
   closeFind: () => set({ find: null }),
   ask: (req) => set({ confirm: req }),
+  askText: (req) => set({ prompt: req }),
+  setCompare: (id) => set({ compareId: id }),
   setLightbox: (src) => set({ lightbox: src }),
 }));

@@ -8,6 +8,8 @@ import { openFiles } from '../lib/actions';
 import { useUi } from './uiStore';
 import { BackupSection, CleanupSection, ExportSection } from './DataSections';
 import { SystemSection } from './SystemSection';
+import { SyncSection } from './SyncSection';
+import { useLibraries } from '../state/libraries';
 
 function Thumb({ p }: { p: Palette }) {
   return (
@@ -63,7 +65,7 @@ function SurfaceRow({ label, value, onChange }: { label: string; value: SurfaceS
   );
 }
 
-type Section = 'appearance' | 'layout' | 'editor' | 'system' | 'data';
+type Section = 'appearance' | 'layout' | 'editor' | 'system' | 'sync' | 'data';
 
 export function SettingsPanel() {
   const open = useUi((s) => s.settingsOpen);
@@ -71,6 +73,7 @@ export function SettingsPanel() {
   const setImport = useUi((s) => s.setImport);
   const s = useSettings();
   const [section, setSection] = useState<Section>('appearance');
+  const libraryName = useLibraries((l) => l.libraries.find((x) => x.id === l.active)?.name ?? 'Personal');
   const [dataDir, setDataDir] = useState('');
   const shownMode = resolveMode(s.mode);
   const set = (patch: Partial<Settings>) => s.set(patch);
@@ -100,7 +103,7 @@ export function SettingsPanel() {
           </button>
         </div>
         <nav className="drawer-tabs">
-          {(['appearance', 'layout', 'editor', 'system', 'data'] as Section[]).map((id) => (
+          {(['appearance', 'layout', 'editor', 'system', 'sync', 'data'] as Section[]).map((id) => (
             <button key={id} className={section === id ? 'on' : ''} onClick={() => setSection(id)}>
               {id[0].toUpperCase() + id.slice(1)}
             </button>
@@ -228,6 +231,7 @@ export function SettingsPanel() {
           )}
 
           {section === 'system' && <SystemSection />}
+          {section === 'sync' && <SyncSection libraryName={libraryName} />}
 
           {section === 'data' && (
             <>

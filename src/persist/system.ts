@@ -4,7 +4,7 @@ import { useUi } from '../components/uiStore';
 import { appendClipboardToDaily, newNoteFromClipboard, openDaily } from '../lib/daily';
 import type { Note } from '../types';
 import type { NoteRow } from './backend';
-import { flushAll, useSaveStatus } from './autosave';
+import { flushAll, knownHlc, useSaveStatus } from './autosave';
 
 // Main-window side of Windows integration: tray actions, notes arriving from
 // the quick-capture window, close/minimise to tray, and quitting safely.
@@ -45,6 +45,8 @@ function rowToNote(r: NoteRow, content: string): Note {
     trashedAt: r.trashedAt,
     prevStatus: r.prevStatus,
     syntax: r.syntax,
+    conflictOf: r.conflictOf,
+    conflictDevice: r.conflictDevice,
     ...parsed,
     plain: parsed.format === 'plain' ? parsed.plain : r.plainText,
     loaded: true,
@@ -95,6 +97,7 @@ export async function startSystem() {
     const found = await invoke<[NoteRow, string] | null>('get_note', { id: e.payload.id });
     if (!found) return;
     const [row, content] = found;
+    if (row.contentHlc) knownHlc.set(row.id, row.contentHlc);
     useStore.getState().insertNote(rowToNote(row, content), e.payload.expand);
     if (e.payload.expand) useUi.getState().setView(null);
     else useStore.getState().showToast('Quick note added');

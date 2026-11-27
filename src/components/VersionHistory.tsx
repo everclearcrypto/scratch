@@ -16,6 +16,7 @@ const REASON: Record<RevisionMeta['reason'], string> = {
   'large-change': 'Before a big change',
   'before-restore': 'Before a restore',
   'before-convert': 'Before changing type',
+  'before-sync': 'Before a sync update',
   manual: 'Saved by you',
 };
 

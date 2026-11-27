@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — 2026-11-27
+
+Sync and separate libraries. Database schema 4 (adds sync clocks; previous file kept as `notes.pre-v4.bak`).
+
+- **Sync between PCs** (Settings → Sync), per library: through **a folder** (Proton Drive, OneDrive, NAS…) or **Google Drive** (see GOOGLE_DRIVE_SETUP.md). Each PC writes only its own file; the database is never synced.
+- Titles, tags, pins/colours and status merge independently; text edits made on both PCs before syncing are **both kept** (conflict copy + *Compare / Use this version / Keep original*). Text replaced by sync is saved in version history first. Permanent deletes travel, but never erase a later edit.
+- Images and attachments sync, verified by their content hash.
+- Saves from an editor that missed a newer version (e.g. sync arrived mid-typing) become a conflict copy instead of overwriting.
+- **Libraries**: click the library chip in the sidebar to switch, create (e.g. Work) or rename. Each has its own notes, attachments, sync setting and backups; new libraries are local-only until you choose otherwise.
+- Status bar shows the library and sync state; click to sync now.
+
 ## 0.5.0 — 2026-11-26
 
 Windows integration.

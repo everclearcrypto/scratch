@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { ClipboardCopy, ImageDown, Maximize2, Trash2 } from 'lucide-react';
 import { useStore } from '../state/store';
@@ -58,6 +58,8 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
   const spellcheck = useSettings((s) => s.spellcheck);
   const pending = useRef<number | undefined>(undefined);
   const flush = useRef<() => void>(() => {});
+  /** The document this editor last wrote to the store (to spot outside changes). */
+  const lastDoc = useRef<JSONContent | null | undefined>(useStore.getState().notes[noteId]?.rich);
 
   const extensions = useMemo(
     () =>
@@ -177,7 +179,9 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
           if (pending.current === undefined) return;
           window.clearTimeout(pending.current);
           pending.current = undefined;
-          updateRich(noteId, editor.getJSON(), editor.getText({ blockSeparator: '\n' }));
+          const doc = editor.getJSON();
+          lastDoc.current = doc;
+          updateRich(noteId, doc, editor.getText({ blockSeparator: '\n' }));
         };
         pending.current = window.setTimeout(() => flush.current(), SAVE_DELAY);
       },
@@ -211,6 +215,15 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dom.setAttribute('spellcheck', String(spellcheck));
   }, [editor, spellcheck]);
+
+  // The note changed outside this editor (sync, restoring a version): show it,
+  // unless the user has typing that hasn't been handed over yet.
+  const storeDoc = useStore((s) => s.notes[noteId]?.rich);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !storeDoc || storeDoc === lastDoc.current || pending.current !== undefined) return;
+    lastDoc.current = storeDoc;
+    editor.commands.setContent(storeDoc, { emitUpdate: false });
+  }, [storeDoc, editor]);
 
   // After opening from search, jump to the first match.
   const reveal = useStore((s) => (s.reveal?.id === noteId ? s.reveal.term : null));

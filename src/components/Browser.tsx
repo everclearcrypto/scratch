@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Archive, ArchiveRestore, BookMarked, Clock, History, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
+  Archive, ArchiveRestore, BookMarked, Clock, GitCompare, History, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
 } from 'lucide-react';
 import { useStore } from '../state/store';
 import { displayTitle, hasImage } from '../lib/notes';
@@ -20,6 +20,11 @@ const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string 
   archive: { title: 'Archive', icon: <Archive size={18} />, empty: 'Archived notes are out of the way but still searchable and restorable.' },
   trash: { title: 'Trash', icon: <Trash2 size={18} />, empty: 'Trash is empty.' },
   search: { title: 'Search', icon: <Search size={18} />, empty: 'Type to search every note: titles, text and tags.' },
+  conflicts: {
+    title: 'Conflicts',
+    icon: <GitCompare size={18} />,
+    empty: 'No conflicts. When a note is edited on two PCs before they sync, the other version shows up here.',
+  },
 };
 
 type Sort = 'updated' | 'created' | 'opened' | 'title';
@@ -225,6 +230,9 @@ export function Browser() {
         break;
       case 'trash':
         list = Object.values(notes).filter((n) => n.status === 'trashed');
+        break;
+      case 'conflicts':
+        list = Object.values(notes).filter((n) => n.conflictOf && n.status !== 'trashed');
         break;
       default:
         list = [];

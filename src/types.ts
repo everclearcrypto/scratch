@@ -32,6 +32,9 @@ export interface Note {
   hasImages?: boolean;
   /** Syntax colouring for plain-text notes (null = none). */
   syntax?: string | null;
+  /** Conflict copies: the note this came from, and the PC it was edited on. */
+  conflictOf?: string | null;
+  conflictDevice?: string | null;
   /** Whether `rich`/`plain` hold the full content (closed notes load lazily). */
   loaded: boolean;
 }

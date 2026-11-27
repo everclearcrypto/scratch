@@ -201,7 +201,7 @@ pub struct DataInfo {
 pub fn data_info(state: State<'_, AppState>) -> DataInfo {
     DataInfo {
         data_dir: state.data_dir.display().to_string(),
-        library_dir: state.library_dir.display().to_string(),
+        library_dir: state.lib_dir().display().to_string(),
     }
 }
 

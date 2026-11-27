@@ -16,10 +16,9 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Phase 5 — Windows integration.** Tray icon and menu, global quick-capture window (Ctrl+Shift+Space, configurable), close/minimise to tray, start with Windows (hidden), today's scratchpad, timestamp insertion, new note from / append clipboard.
 
-## Next
+- **Phase 6 — Sync & libraries.** Per-device sync files with hybrid clocks, per-field-group merge, three-way content merge with deterministic conflict copies, tombstones with rescue of later edits, attachment sync with hash checks, folder and Google Drive providers, stale-save protection, separate libraries with per-library sync (new libraries local-only), conflict UI. Google Drive needs a real-account check (see GOOGLE_DRIVE_SETUP.md).
 
-### Phase 6 — Sync
-Google Drive sync between Odin and Bahamut (Stash-style per-device files, HLC merge, conflict copies), attachment sync, device identity, separate Personal/Work libraries with independent sync settings.
+## Next
 
 ### Phase 7 — Polish
 Command palette, split panes, templates, custom themes, performance passes with 1,000+ notes.

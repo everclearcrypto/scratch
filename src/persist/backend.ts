@@ -20,9 +20,14 @@ export interface NoteRow {
   hasImages: boolean;
   tags: string[];
   syntax: string | null;
+  contentHlc: string | null;
+  conflictOf: string | null;
+  conflictDevice: string | null;
 }
 
-export interface NoteSave extends Omit<NoteRow, 'hasImages'> {
+export interface NoteSave extends Omit<NoteRow, 'hasImages' | 'contentHlc' | 'conflictOf' | 'conflictDevice'> {
+  /** Content clock the editor started from (stale saves become conflict copies). */
+  baseHlc: string | null;
   /** null = content unchanged/not loaded; keep what is stored. */
   content: string | null;
   hasImages: boolean;
@@ -32,7 +37,7 @@ export interface NoteSave extends Omit<NoteRow, 'hasImages'> {
 export interface RevisionMeta {
   id: number;
   createdAt: number;
-  reason: 'auto' | 'large-change' | 'before-restore' | 'before-convert' | 'manual';
+  reason: 'auto' | 'large-change' | 'before-restore' | 'before-convert' | 'before-sync' | 'manual';
   label: string | null;
   title: string | null;
   format: NoteFormat;
@@ -103,6 +108,33 @@ export interface AttachmentReport {
   unusedBytes: number;
 }
 
+export interface LibraryInfo {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+export interface SyncInfo {
+  config: { provider: '' | 'off' | 'folder' | 'gdrive'; folder: string | null; clientId: string | null; clientSecret: string | null; account: string | null };
+  libraryId: string;
+  deviceId: string;
+  deviceName: string;
+  lastSync: number | null;
+  lastError: string | null;
+  devices: Record<string, { name: string; lastSeen: number }>;
+}
+
+export interface SyncReport {
+  changed: string[];
+  deleted: string[];
+  conflicts: string[];
+  uploaded: boolean;
+  attachmentsDown: number;
+  attachmentsUp: number;
+  devices: number;
+  provider: string;
+}
+
 export interface ExportPayload {
   suggestedName: string;
   defaultExt: 'txt' | 'md' | 'html';
@@ -120,7 +152,7 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 export const backend = {
   loadIndex: () => invoke<NoteRow[]>('load_index'),
   loadContents: (ids: string[]) => invoke<Record<string, string>>('load_contents', { ids }),
-  saveNotes: (notes: NoteSave[]) => invoke<void>('save_notes', { notes }),
+  saveNotes: (notes: NoteSave[]) => invoke<{ hlcs: Record<string, string>; conflicts: string[] }>('save_notes', { notes }),
   deleteNotes: (ids: string[]) => invoke<void>('delete_notes', { ids }),
   getKv: (key: string) => invoke<string | null>('get_kv', { key }),
   setKv: (key: string, value: string) => invoke<void>('set_kv', { key, value }),
@@ -162,6 +194,17 @@ export const backend = {
   attachmentReport: () => invoke<AttachmentReport>('attachment_report'),
   deleteUnusedAttachments: () => invoke<AttachmentReport>('delete_unused_attachments'),
   fetchImage: (url: string) => invoke<string>('fetch_image', { url }),
+  syncInfo: () => invoke<SyncInfo>('sync_info'),
+  syncSetConfig: (provider: 'off' | 'folder' | 'gdrive', folder: string | null) => invoke<void>('sync_set_config', { provider, folder }),
+  syncSetDeviceName: (name: string) => invoke<void>('sync_set_device_name', { name }),
+  googleConnect: (clientId: string, clientSecret: string) => invoke<string>('google_connect', { clientId, clientSecret }),
+  googleDisconnect: () => invoke<void>('google_disconnect'),
+  syncNow: () => invoke<SyncReport>('sync_now'),
+  getNote: (id: string) => invoke<[NoteRow, string] | null>('get_note', { id }),
+  listLibraries: () => invoke<{ active: string; libraries: LibraryInfo[] }>('list_libraries'),
+  createLibrary: (name: string) => invoke<LibraryInfo>('create_library', { name }),
+  renameLibrary: (id: string, name: string) => invoke<void>('rename_library', { id, name }),
+  switchLibrary: (id: string) => invoke<void>('switch_library', { id }),
   dataInfo: () => invoke<{ dataDir: string; libraryDir: string }>('data_info'),
   openDataDir: () => invoke<void>('open_data_dir'),
 };

@@ -21,6 +21,19 @@ export const useSaveStatus = create<{ state: SaveState; error: string | null; at
 
 const WS_KEYS: (keyof Workspace)[] = ['openIds', 'activeId', 'closedStack', 'sidebarWidth', 'alwaysOnTop'];
 
+/** Content clock each note's text is based on (sent as baseHlc). */
+export const knownHlc = new Map<string, string>();
+/** Notes removed because sync deleted them: don't send deletes back. */
+const remoteDeleted = new Set<string>();
+export function markRemoteDeleted(ids: string[]) {
+  ids.forEach((id) => remoteDeleted.add(id));
+}
+/** Called with conflict copies the database created during a save. */
+let onConflicts: (ids: string[]) => void = () => {};
+export function setConflictHandler(fn: (ids: string[]) => void) {
+  onConflicts = fn;
+}
+
 const dirty = new Set<string>();
 const deleted = new Set<string>();
 let workspaceDirty = false;
@@ -41,6 +54,7 @@ export function toSave(n: Note): NoteSave {
     trashedAt: n.trashedAt,
     prevStatus: n.prevStatus,
     syntax: n.syntax ?? null,
+    baseHlc: n.loaded ? (knownHlc.get(n.id) ?? null) : null,
     status: n.status,
     pinned: n.pinned,
     color: n.color,
@@ -72,7 +86,11 @@ async function run() {
   useSaveStatus.setState({ state: 'saving' });
   try {
     const saves = ids.map((id) => s.notes[id]).filter(Boolean).map(toSave);
-    if (saves.length) await backend.saveNotes(saves);
+    if (saves.length) {
+      const out = await backend.saveNotes(saves);
+      for (const [id, h] of Object.entries(out?.hlcs ?? {})) knownHlc.set(id, h);
+      if (out?.conflicts?.length) onConflicts(out.conflicts);
+    }
     if (del.length) await backend.deleteNotes(del);
     if (ws) await backend.setKv('workspace', JSON.stringify(workspaceOf(s)));
     if (!dirty.size && !deleted.size && !workspaceDirty) useSaveStatus.setState({ state: 'saved', error: null, at: Date.now() });
@@ -112,6 +130,7 @@ export function startAutosave() {
       }
       for (const id in prev.notes) {
         if (!(id in s.notes)) {
+          if (remoteDeleted.delete(id)) continue;
           deleted.add(id);
           dirty.delete(id);
           changed = true;

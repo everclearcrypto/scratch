@@ -4,6 +4,9 @@ mod datacmd;
 mod db;
 mod files;
 mod fsutil;
+mod hlc;
+mod libraries;
+mod sync;
 mod system;
 
 use std::collections::HashMap;
@@ -18,12 +21,19 @@ use tauri::{Manager, State};
 pub struct AppState {
     pub db: Mutex<rusqlite::Connection>,
     pub data_dir: PathBuf,
-    pub library_dir: PathBuf,
+    /// Active library: (id, folder). Changes when switching libraries.
+    pub library: std::sync::RwLock<(String, PathBuf)>,
 }
 
 impl AppState {
+    pub fn lib_dir(&self) -> PathBuf {
+        self.library.read().map(|l| l.1.clone()).unwrap_or_default()
+    }
+    pub fn lib_id(&self) -> String {
+        self.library.read().map(|l| l.0.clone()).unwrap_or_default()
+    }
     pub fn attachments_dir(&self) -> PathBuf {
-        self.library_dir.join("attachments")
+        self.lib_dir().join("attachments")
     }
 }
 
@@ -47,7 +57,7 @@ fn load_contents(state: State<'_, AppState>, ids: Vec<String>) -> Result<HashMap
 }
 
 #[tauri::command]
-fn save_notes(state: State<'_, AppState>, notes: Vec<db::NoteSave>) -> Result<(), String> {
+fn save_notes(state: State<'_, AppState>, notes: Vec<db::NoteSave>) -> Result<db::SaveOutcome, String> {
     with_db(&state, |c| db::save_notes(c, &notes, now_ms()))
 }
 
@@ -98,7 +108,7 @@ fn list_tags(state: State<'_, AppState>) -> Result<Vec<db::TagInfo>, String> {
 
 #[tauri::command]
 fn set_tag_color(state: State<'_, AppState>, name: String, color: Option<String>) -> Result<(), String> {
-    with_db(&state, |c| db::set_tag_color(c, &name, color.as_deref()))
+    with_db(&state, |c| db::set_tag_color(c, &name, color.as_deref(), now_ms()))
 }
 
 #[tauri::command]
@@ -108,7 +118,7 @@ fn rename_tag(state: State<'_, AppState>, from: String, to: String) -> Result<()
 
 #[tauri::command]
 fn delete_tag(state: State<'_, AppState>, name: String) -> Result<(), String> {
-    with_db(&state, |c| db::delete_tag(c, &name))
+    with_db(&state, |c| db::delete_tag(c, &name, now_ms()))
 }
 
 #[tauri::command]
@@ -190,10 +200,11 @@ pub fn run() {
                 Some(dir) => PathBuf::from(dir),
                 None => app.path().app_data_dir()?,
             };
-            let library_dir = data_dir.join("libraries").join("personal");
+            let active = libraries::load_registry(&data_dir).active;
+            let library_dir = libraries::library_dir(&data_dir, &active);
             std::fs::create_dir_all(library_dir.join("attachments"))?;
             let conn = db::open(&library_dir.join("notes.db"))?;
-            app.manage(AppState { db: Mutex::new(conn), data_dir, library_dir });
+            app.manage(AppState { db: Mutex::new(conn), data_dir, library: std::sync::RwLock::new((active, library_dir)) });
             system::setup_tray(app.handle())?;
             system::ensure_capture(app.handle())?;
             // Started by Windows at login with --hidden: stay in the tray.
@@ -221,6 +232,16 @@ pub fn run() {
             expired_trash,
             open_url,
             get_note,
+            sync::commands::sync_info,
+            sync::commands::sync_set_config,
+            sync::commands::sync_set_device_name,
+            sync::commands::google_connect,
+            sync::commands::google_disconnect,
+            sync::commands::sync_now,
+            libraries::list_libraries,
+            libraries::create_library,
+            libraries::rename_library,
+            libraries::switch_library,
             system::show_main_window,
             system::open_capture,
             system::hide_capture,

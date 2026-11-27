@@ -121,6 +121,16 @@ Verified end-to-end: text typed 1 s before a forced process kill is present afte
 - Capabilities grant only the window operations the UI uses. Rust commands validate inputs (attachment names, settings JSON).
 - No network access, telemetry or accounts.
 
-## Sync (planned)
+## Sync (`src-tauri/src/sync/`)
 
-Like Stash: each device writes its own change file to a private Google Drive app folder (`drive.file` scope); devices merge per field with hybrid logical clocks, tombstones win, and concurrent edits to the same note body keep both versions as a conflict instead of overwriting. The SQLite file itself is never synced.
+- **Clocks** (`hlc.rs`): `<wall ms:13>:<counter:4>:<device>`; string order = time order. Every save stamps changed field groups in `notes.clocks` (`content`, `title`, `status`, `tags`, `style`); deletes stamp tombstones; tag colours stamp `tags.hlc`.
+- **Device file**: `{format:"scratch-sync", version:1, deviceId, deviceName, libraryId, schemaVersion, notes[], tombstones[], tags[], attachments[]}`, gzipped JSON. Each note carries its clocks and `base` (= `content_base`, the content clock last shared).
+- **Run** (`commands::run_sync`): download changed other-device files → `merge` each (one transaction) → fetch missing attachments (hash-checked) → export own file, upload if the fingerprint changed, then set `content_base = content clock` for what was published → upload attachments the shared place lacks. The DB lock is never held during network I/O.
+- **Merge**: metadata groups LWW by clock. Content uses `decide()` (three-way on `content_base`): Same / TakeRemote / KeepLocal / Conflict. Conflict: newer clock wins on both devices; the other text becomes `conflict-<hash(id,text)>` (same id everywhere, so no duplicates); text replaced locally is first saved as a `before-sync` revision. Tombstones purge, except a note whose clocks are newer than the tombstone is re-identified as `rescued-<hash>`.
+- **Stale-save guard** (`db::save_notes`): the UI sends `baseHlc` (content clock it loaded); if the stored clock differs and the text differs, the incoming text is saved as a conflict copy and the stored text kept.
+- **Providers** (`provider.rs`): `folder.rs` (`<folder>/Scratch Sync/<library>/devices|attachments`, atomic writes) and `gdrive.rs` (`drive.file`, folder "Scratch Sync", files tagged with `appProperties`; OAuth installed-app flow with PKCE and a loopback redirect; refresh token in Windows Credential Manager).
+- Config per library in `kv.sync_config`; seen-file tags in `kv.sync_seen:<device>`; device identity in `kv.device_id` / `device_name`.
+
+## Libraries (`libraries.rs`)
+
+`<data>/libraries.json` lists libraries and the active one; each lives in `<data>/libraries/<id>/`. Switching swaps the open connection and reloads the UI. Workspace (open tabs), sync config and device id live inside each library's database. Backups for non-Personal libraries go to `backups/<id>/`.

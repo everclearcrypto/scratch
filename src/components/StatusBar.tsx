@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
-import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
+import { CircleAlert, CircleCheck, Cloud, CloudOff, LoaderCircle, RefreshCw } from 'lucide-react';
+import { syncNow, useSync } from '../persist/sync';
+import { useLibraries } from '../state/libraries';
+import { ago } from './Browser';
 import { useStore } from '../state/store';
 import { wordCount } from '../lib/notes';
 import { isTauri } from '../lib/platform';
@@ -37,6 +40,35 @@ function SaveIndicator() {
   );
 }
 
+function SyncIndicator() {
+  const { state, info, error } = useSync();
+  const lib = useLibraries((l) => l.libraries.find((x) => x.id === l.active)?.name ?? 'Personal');
+  const open = () => useUi.getState().setSettings(true);
+  if (state === 'off')
+    return (
+      <span className="sb-item sb-lib" title="This library isn't synced (Settings → Sync)">
+        <span className="library-dot" /> {lib} · on this PC
+      </span>
+    );
+  if (state === 'syncing')
+    return (
+      <span className="sb-item sb-lib">
+        <RefreshCw size={12} className="spin" /> {lib} · syncing…
+      </span>
+    );
+  if (state === 'error')
+    return (
+      <button className="sb-item sb-error" title={error ?? ''} onClick={open}>
+        <CloudOff size={12} /> {lib} · sync problem
+      </button>
+    );
+  return (
+    <button className="sb-item sb-lib" title={info?.lastSync ? new Date(info.lastSync).toLocaleString() : ''} onClick={() => void syncNow(true)}>
+      <Cloud size={12} /> {lib} · synced {info?.lastSync ? ago(info.lastSync) : ''}
+    </button>
+  );
+}
+
 export function StatusBar() {
   const note = useStore((s) => (s.activeId ? s.notes[s.activeId] : undefined));
   const familyId = useSettings((s) => s.family);
@@ -62,9 +94,7 @@ export function StatusBar() {
       )}
       <span className="grow" />
       <span className="sb-item">{findFamily(familyId).name}</span>
-      <span className="sb-item sb-lib">
-        <span className="library-dot" /> Personal · on this PC
-      </span>
+      <SyncIndicator />
     </footer>
   );
 }
