@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.1 — 2026-11-27
+
+- **Coloured notes in the sidebar** can now be tinted like the tabs: Settings → Layout → Note colours → Sidebar: **Tinted** or **Icon only** (the previous look, still the default). Tabs keep their own choice.
 ## 0.10.0 — 2026-11-27
 
 Line numbers on any note. Database schema 5 (adds the per-note setting; previous file kept as `notes.pre-v5.bak`).

@@ -38,8 +38,8 @@ function Row({ id }: { id: string }) {
   return (
     <div
       ref={setNodeRef}
-      className={`row${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`row${active ? ' active' : ''}${isDragging ? ' dragging' : ''}${note.color ? ' colored' : ''}`}
+      style={{ transform: CSS.Translate.toString(transform), transition, ...(note.color ? { ['--tc']: `var(--tab-${note.color})` } : {}) } as React.CSSProperties}
       title={title}
       {...attributes}
       {...listeners}

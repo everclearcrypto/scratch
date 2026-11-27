@@ -148,3 +148,20 @@
   width: 15px;
   height: 15px;
 }
+
+/* Sidebar notes: same tinted look when Settings → Layout → Sidebar colours is "Tinted". */
+:root[data-rowcolor='background'] .row.colored {
+  color: var(--text);
+  background: color-mix(in oklab, var(--tc) 15%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--tc) 20%, transparent) inset;
+}
+:root[data-rowcolor='background'] .row.colored:hover {
+  background: color-mix(in oklab, var(--tc) 23%, transparent);
+}
+:root[data-rowcolor='background'] .row.colored.active {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--tc) 34%, var(--bg3)), color-mix(in oklab, var(--tc) 18%, var(--bg2)));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--tc) 50%, transparent) inset;
+}
+:root[data-rowcolor='background'] .row.colored.active::before {
+  background: var(--tc);
+}

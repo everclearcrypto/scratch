@@ -198,13 +198,24 @@ export function SettingsPanel() {
                 label="Counts in the sidebar"
                 hint="The numbers beside Open, Library, Trash and so on. Each list still shows its total when you open it"
               />
-              <div className="sheet-label">Tab colours</div>
-              <Seg
-                value={s.tabColorStyle}
-                onChange={(tabColorStyle) => set({ tabColorStyle })}
-                options={[{ id: 'background', label: 'Tinted tab' }, { id: 'icon', label: 'Icon only' }]}
-              />
-              <p className="setting-hint">Right-click a tab to give it a colour. The sidebar always shows it on the icon.</p>
+              <div className="sheet-label">Note colours</div>
+              <div className="setting-row">
+                <span>Tabs</span>
+                <Seg
+                  value={s.tabColorStyle}
+                  onChange={(tabColorStyle) => set({ tabColorStyle })}
+                  options={[{ id: 'background', label: 'Tinted' }, { id: 'icon', label: 'Icon only' }]}
+                />
+              </div>
+              <div className="setting-row">
+                <span>Sidebar</span>
+                <Seg
+                  value={s.sidebarColorStyle}
+                  onChange={(sidebarColorStyle) => set({ sidebarColorStyle })}
+                  options={[{ id: 'background', label: 'Tinted' }, { id: 'icon', label: 'Icon only' }]}
+                />
+              </div>
+              <p className="setting-hint">Right-click a tab or a note in the sidebar to give it a colour.</p>
             </>
           )}
 

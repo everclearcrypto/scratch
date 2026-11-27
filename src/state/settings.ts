@@ -28,6 +28,8 @@ export interface Settings {
   /** Small archive button next to the close button on tabs and sidebar rows. */
   showQuickActions: boolean;
   tabColorStyle: 'background' | 'icon';
+  /** Same choice for notes in the sidebar. */
+  sidebarColorStyle: 'background' | 'icon';
   defaultFormat: NoteFormat;
   editorSize: number;
   /** Days before notes in Trash are deleted for good; 0 = never. */
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showCounts: true,
   showQuickActions: true,
   tabColorStyle: 'background',
+  sidebarColorStyle: 'icon',
   defaultFormat: 'rich',
   editorSize: 15,
   trashRetentionDays: 0,
@@ -141,6 +144,7 @@ export function applySettings(s: Settings) {
   root.dataset.titlebar = s.titlebarStyle;
   root.dataset.status = s.statusStyle;
   root.dataset.tabcolor = s.tabColorStyle;
+  root.dataset.rowcolor = s.sidebarColorStyle;
   root.dataset.black = String(mode === 'dark' && s.pureBlack);
   root.style.colorScheme = mode;
   root.style.background = p.bg0;
