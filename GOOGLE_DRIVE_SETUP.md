@@ -6,15 +6,20 @@ Prefer not to use Google? **Settings → Sync → A folder** works with any fold
 
 ## 1. Google Cloud (one time, ~5 minutes)
 
-You can **reuse the project you made for Stash** — just add a second client.
+Use a project of its own called "Scratch" (an existing project also works: skip the steps it already has).
 
-1. Open <https://console.cloud.google.com/> → pick your Stash project (or create one called "Scratch").
-2. **APIs & Services → Library**: make sure **Google Drive API** is enabled.
-3. **Google Auth Platform → Audience**: if the app is still in **Testing**, either add your Gmail as a **test user**, or click **Publish app**. Publishing is allowed without Google review for `drive.file` (a non-sensitive scope) and avoids Google expiring the sign-in every 7 days, which it does for testing apps.
-4. **Google Auth Platform → Clients → Create client**:
-   - Application type: **Desktop app** (not "Web application" — that's Stash's).
+1. Open <https://console.cloud.google.com/> and select the **Scratch** project in the project picker at the top.
+2. **APIs & Services → Library** → search **Google Drive API** → **Enable**.
+3. **Google Auth Platform** (left menu, or search "Google Auth Platform") → **Get started**:
+   - App name: `Scratch`. User support email: your Gmail.
+   - Audience: **External**.
+   - Contact information: your Gmail. Agree to the policy → **Create**.
+4. **Google Auth Platform → Data access → Add or remove scopes**: tick `.../auth/drive.file` ("See, edit, create and delete only the specific Google Drive files you use with this app"). If it isn't listed, paste `https://www.googleapis.com/auth/drive.file` into *Manually add scopes*. **Update → Save**. It shows under *Non-sensitive scopes*.
+5. **Google Auth Platform → Audience → Publish app → Confirm**. No Google review is needed for `drive.file`, and a published app keeps you signed in (apps left in *Testing* are signed out every 7 days). If you'd rather stay in Testing, add your Gmail under **Test users** instead.
+6. **Google Auth Platform → Clients → Create client**:
+   - Application type: **Desktop app** (not "Web application").
    - Name: `Scratch`.
-   - Create, then copy the **Client ID** and **Client secret**. (For desktop apps Google says the secret isn't truly secret; Scratch stores it locally and never uploads it.)
+   - **Create**, then copy the **Client ID** and **Client secret** (or download the JSON). For desktop apps Google says the secret isn't truly secret; Scratch stores it locally and never uploads it.
 
 ## 2. Connect Odin
 
@@ -42,7 +47,7 @@ You can **reuse the project you made for Stash** — just add a second client.
 
 | Message | Fix |
 |---|---|
-| "Google sign-in expired" | Settings → Sync → Disconnect, then Connect again. Publishing the app (step 1.3) stops 7-day expiry. |
+| "Google sign-in expired" | Settings → Sync → Disconnect, then Connect again. Publishing the app (step 1.5) stops 7-day expiry. |
 | 403 / "Google refused access" | Drive API not enabled for the project, or your account isn't a test user. |
 | `redirect_uri_mismatch` | The client must be type **Desktop app**. |
 | "… runs a newer version of Scratch" | Update this PC. |

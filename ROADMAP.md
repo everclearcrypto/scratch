@@ -20,13 +20,17 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Phase 7 — Polish.** Command palette, smart collections, nested tags, templates with date placeholders, split view, custom theme colours, performance pass with 2,000 notes (`scripts/perf.mjs`), one-command regression run (`scripts/e2e-all.ps1`).
 
+- **In-app updates (0.8.0).** Signed releases on GitHub (`scripts/release.ps1`), checks on start and every 6 h, update dialog with release notes, save-before-install. Tested with a real install updating itself.
+
 ## Next
 
 - **Owner check-in:** set up Google Drive sync on Odin and Bahamut with a real account (GOOGLE_DRIVE_SETUP.md).
-- **Auto-update** (needs a decision: Tauri updater signing key and where releases are hosted, e.g. GitHub Releases).
-- **Code signing** (needs a decision: certificate or Azure Trusted Signing; without it SmartScreen warns on first install).
 - **Mobile companion** (reads/writes the same Google Drive sync files).
 - Proper "copy image" action in the image menu.
+
+## Decided against
+
+- **Code signing** with a paid certificate (owner's call, 2026-11-27). First-time installs show the SmartScreen warning (*More info → Run anyway*); in-app updates are unaffected.
 
 ## Known limitations
 

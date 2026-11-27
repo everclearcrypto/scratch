@@ -16,6 +16,7 @@ import { useUi } from './components/uiStore';
 import { ConfirmDialog, Lightbox, PromptDialog } from './components/Overlays';
 import { CompareDialog } from './components/Conflicts';
 import { CommandPalette } from './components/CommandPalette';
+import { UpdateDialog } from './components/UpdateDialog';
 import { insertTimestamp, openDaily } from './lib/daily';
 
 function useGlobalShortcuts() {
@@ -117,6 +118,7 @@ export default function App() {
       <PromptDialog />
       <CompareDialog />
       <CommandPalette />
+      <UpdateDialog />
       <Lightbox />
       <Toast />
     </div>

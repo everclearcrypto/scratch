@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PanelLeft, Pin, Search, Settings } from 'lucide-react';
+import { UpdatePill } from './UpdateDialog';
 import { useStore } from '../state/store';
 import { isTauri, nativeWindow } from '../lib/platform';
 import { Logo } from './Logo';
@@ -66,6 +67,7 @@ export function TitleBar() {
         <kbd>Ctrl P</kbd>
       </button>
       <div className="title-spacer" data-tauri-drag-region />
+      <UpdatePill />
       <button
         className={`icon-btn pin-top${alwaysOnTop ? ' on' : ''}`}
         title={alwaysOnTop ? 'Always on top: on' : 'Keep window on top'}

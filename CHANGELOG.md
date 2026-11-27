@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 — 2026-11-27
+
+In-app updates.
+
+- **Updates from inside Scratch**: it checks for a new version when it starts and every few hours. When one is out, an **Update** button appears in the title bar with what's new; **Install and restart** saves everything, installs, and reopens Scratch in a few seconds. Nothing installs without your click.
+- Settings → System → **Updates**: your version, *Check now*, and a switch for automatic checks. Also in the command palette (*Check for updates*).
+- Every update is signed and checked before it installs, so only real Scratch releases can be installed this way.
+- Your notes, settings and backups are untouched by updates (they live in your AppData folder, not the program folder).
 ## 0.7.0 — 2026-11-27
 
 Polish.

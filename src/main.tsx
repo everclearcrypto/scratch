@@ -13,6 +13,7 @@ import { CaptureApp } from './capture/CaptureApp';
 import { initSettings } from './state/settings';
 import { boot } from './persist/boot';
 import { isTauri } from './lib/platform';
+import { startUpdateChecks } from './persist/updates';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
@@ -51,6 +52,7 @@ async function start() {
       <App />
     </React.StrictMode>,
   );
+  startUpdateChecks();
   // Startup timing (inspected by the performance script).
   requestAnimationFrame(() => performance.mark('scratch-ready'));
 }

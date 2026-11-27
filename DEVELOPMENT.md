@@ -54,6 +54,16 @@ Other suites, same pattern: `e2e-library.mjs run|verify`, `e2e-editing.mjs run|v
 
 `scripts/shot.mjs` takes design screenshots of `npm run dev` with Edge (`SHOTS` env var lists views/settings).
 
+## Releasing (in-app updates)
+
+1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Add a `## X.Y.Z` section at the top of CHANGELOG.md. It is shown in the app's update dialog, so write it for the user.
+3. Commit and push, then run `scripts/release.ps1`. It builds, signs with `%USERPROFILE%\.tauri\scratch-updater.key`, writes `latest.json`, and publishes GitHub release `vX.Y.Z` (uploaded as a draft, made public once complete). Installed copies see it within six hours, or at once with *Check now*.
+
+`-DryRun` builds and signs without publishing. Keep a backup of the signing key (e.g. in a password manager): without it, installed copies can't take updates and would need one manual reinstall with a new key.
+
+To test an update locally: build two versions with `npx tauri build --config <file>` overriding `version` and `plugins.updater.endpoints` (plus `dangerousInsecureTransportProtocol: true`) to point at a local HTTP server serving the newer installer and a hand-made `latest.json`. Install the older one with `/S` and run it with `SCRATCH_DATA_DIR` set (the reopened app inherits it). The test window takes keyboard focus, so don't type elsewhere meanwhile.
+
 ## Conventions
 
 - Never write user data outside the active data dir; never delete notes without a recovery path.

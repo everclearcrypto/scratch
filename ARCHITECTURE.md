@@ -119,7 +119,7 @@ Verified end-to-end: text typed 1 s before a forced process kill is present afte
 
 - Strict CSP: scripts and styles only from the app; images only from the app, `data:`/`blob:` and the attachment scheme. Remote images in pasted HTML become links instead of being fetched.
 - Capabilities grant only the window operations the UI uses. Rust commands validate inputs (attachment names, settings JSON).
-- No network access, telemetry or accounts.
+- No telemetry or Scratch accounts. Network use: sync (only if turned on, to the provider chosen), update checks against GitHub (can be turned off), and downloading web images when asked.
 
 ## Sync (`src-tauri/src/sync/`)
 
@@ -134,3 +134,9 @@ Verified end-to-end: text typed 1 s before a forced process kill is present afte
 ## Libraries (`libraries.rs`)
 
 `<data>/libraries.json` lists libraries and the active one; each lives in `<data>/libraries/<id>/`. Switching swaps the open connection and reloads the UI. Workspace (open tabs), sync config and device id live inside each library's database. Backups for non-Personal libraries go to `backups/<id>/`.
+## Updates (`persist/updates.ts`, `components/UpdateDialog.tsx`, `scripts/release.ps1`)
+
+- `tauri-plugin-updater` reads `https://github.com/everclearcrypto/scratch/releases/latest/download/latest.json` (GitHub redirects to the newest published release). The manifest names the version, release notes (the CHANGELOG section) and the signed NSIS installer.
+- Installers are signed with a minisign key (`%USERPROFILE%\.tauri\scratch-updater.key` on the build PC, never in the repo); the public key is in `tauri.conf.json`. A download that doesn't verify is refused. This is separate from Windows code signing, which Scratch doesn't use (SmartScreen warns on a first manual install).
+- Checks: 15 s after start, then every 6 h (toggle in Settings → System; dev builds only check on request). Nothing downloads until the user clicks *Install and restart*.
+- Installing: download → flush all pending saves → `prepare_update` (window position, capture window's text) → the plugin runs the installer in passive mode and ends the process with `exit(0)`; the installer reopens Scratch. Data in `%APPDATA%` is never touched by the installer; schema migrations on the new version back up the database first as usual.

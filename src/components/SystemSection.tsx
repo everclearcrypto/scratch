@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Zap } from 'lucide-react';
+import { ArrowUpCircle, Keyboard, RefreshCw, Zap } from 'lucide-react';
+import { checkForUpdates, useUpdates } from '../persist/updates';
 import { useSettings } from '../state/settings';
 import { isTauri } from '../lib/platform';
 import { formatDate, formatTime, type DateFormat, type TimeFormat } from '../lib/time';
@@ -164,6 +165,51 @@ export function SystemSection() {
           ))}
         </select>
       </div>
+
+      <UpdatesSection />
+    </>
+  );
+}
+
+function UpdatesSection() {
+  const s = useSettings();
+  const u = useUpdates();
+  const checking = u.status === 'checking';
+  return (
+    <>
+      <div className="sheet-label">Updates</div>
+      <div className="setting-row">
+        <span>
+          Scratch {u.current ?? ''}
+          <small className="setting-hint update-state">
+            {u.status === 'available' || u.status === 'downloading' || u.status === 'installing'
+              ? `Version ${u.version} is available`
+              : u.status === 'current'
+                ? `Up to date${u.lastChecked ? ` · checked ${new Date(u.lastChecked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
+                : u.status === 'error'
+                  ? u.error
+                  : 'Updates come from the Scratch page on GitHub'}
+          </small>
+        </span>
+        {u.status === 'available' ? (
+          <button className="btn small primary" onClick={() => u.setDialog(true)}>
+            <ArrowUpCircle size={14} /> See what's new
+          </button>
+        ) : (
+          <button className="btn small" disabled={!isTauri || checking} onClick={() => void checkForUpdates(true)}>
+            <RefreshCw size={14} className={checking ? 'spin' : ''} /> {checking ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+      </div>
+      <button role="switch" aria-checked={s.autoCheckUpdates} className="toggle-row" onClick={() => s.set({ autoCheckUpdates: !s.autoCheckUpdates })}>
+        <span className="toggle-text">
+          <span>Check for updates automatically</span>
+          <small>On start and every few hours. Nothing installs without your click.</small>
+        </span>
+        <span className={`switch${s.autoCheckUpdates ? ' on' : ''}`}>
+          <i />
+        </span>
+      </button>
     </>
   );
 }

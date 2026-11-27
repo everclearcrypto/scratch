@@ -25,7 +25,15 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 
 ## Install
 
-Run the installer from `src-tauri/target/release/bundle/nsis/` (built with `npm run tauri build`). It installs per-user; no admin rights needed. WebView2 ships with Windows 11; the installer fetches it on older systems.
+Download `Scratch_x.y.z_x64-setup.exe` from the [latest release](https://github.com/everclearcrypto/scratch/releases/latest) and run it. It installs per-user; no admin rights needed. WebView2 ships with Windows 11; the installer fetches it on older systems.
+
+Windows may say *"Windows protected your PC"* the first time, because the installer isn't code-signed with a paid certificate: click **More info → Run anyway**.
+
+## Updating
+
+Scratch checks for new versions on start and every few hours. When one is out, an **Update** button appears in the title bar: it shows what's new, and **Install and restart** saves everything, installs, and reopens Scratch. You can also check from Settings → System → Updates or the command palette. Updates are signed, and Scratch refuses any download that isn't a genuine release.
+
+Installing a newer installer by hand works too: it upgrades in place. Either way your notes are never touched: they live in AppData, not in the program folder.
 
 ## Where notes are stored
 

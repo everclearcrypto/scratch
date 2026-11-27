@@ -193,6 +193,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("att", attachments::protocol)
         .setup(|app| {
             // SCRATCH_DATA_DIR lets tests and dev runs use a throwaway library.
@@ -247,6 +248,7 @@ pub fn run() {
             system::hide_capture,
             system::hide_main,
             system::quit_app,
+            system::prepare_update,
             system::set_capture_shortcut,
             system::read_clipboard,
             datacmd::create_backup,

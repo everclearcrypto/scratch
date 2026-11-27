@@ -144,6 +144,16 @@ pub fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// Before an update installs: the updater ends the process abruptly, so save what
+/// a normal quit would (window position; the capture window's text). The main
+/// window flushes its own notes before calling this.
+#[tauri::command]
+pub fn prepare_update(app: AppHandle) {
+    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+    let _ = app.emit_to(CAPTURE, "flush-now", ());
+    let _ = app.save_window_state(StateFlags::all() - StateFlags::VISIBLE);
+}
+
 /// (Re)register the quick-capture hotkey. Errors when another app owns it.
 #[tauri::command]
 pub fn set_capture_shortcut(app: AppHandle, shortcut: String, enabled: bool) -> Result<(), String> {

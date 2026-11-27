@@ -132,6 +132,7 @@ export function CaptureApp() {
         listen('capture-close', () => void finish(false)),
         listen('settings-changed', () => void initSettings()),
         listen('app-quit', () => void save()),
+        listen('flush-now', () => void save()), // an update is about to install
       ]);
     })();
     return () => off.forEach((f) => f());

@@ -92,6 +92,7 @@ export function allCommands(): Command[] {
   if (isTauri) {
     cmds.push(
       { id: 'capture', label: 'Quick capture', group: 'App', shortcut: settings.captureShortcut, run: () => void import('@tauri-apps/api/core').then((c) => c.invoke('open_capture')) },
+      { id: 'update', label: 'Check for updates', group: 'App', keywords: 'upgrade version new release', run: () => void import('../persist/updates').then((m) => m.checkForUpdates(true)) },
       { id: 'sync', label: 'Sync now', group: 'App', keywords: 'google drive cloud', run: () => void import('../persist/sync').then((m) => m.syncNow(true)) },
       { id: 'backup', label: 'Back up now', group: 'App', keywords: 'save zip', run: () => void import('../persist/backups').then((m) => m.backupNow('manual')).then(() => s.showToast('Backed up')) },
       ...useLibraries

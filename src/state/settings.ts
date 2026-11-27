@@ -39,6 +39,8 @@ export interface Settings {
   /** Close button hides to the tray (null = ask the first time). */
   closeToTray: boolean | null;
   minimizeToTray: boolean;
+  /** Look for a new version on start and every few hours. */
+  autoCheckUpdates: boolean;
   captureEnabled: boolean;
   captureShortcut: string;
   dateFormat: DateFormat;
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backupDir: null,
   closeToTray: null,
   minimizeToTray: false,
+  autoCheckUpdates: true,
   captureEnabled: true,
   captureShortcut: 'Ctrl+Shift+Space',
   dateFormat: 'long',
