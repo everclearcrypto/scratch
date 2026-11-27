@@ -12,7 +12,7 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Find & Replace (regex supported), file attachments, copy as Markdown / formatted / plain.
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
-- Library with tags (nest them like `FFXIV/Dyes`), saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
+- Tags on any note from the toolbar's tag button, with suggestions as you type (nest them like `FFXIV/Dyes`); Library, saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
 - Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
 - Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
@@ -65,6 +65,7 @@ Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md
 | Ctrl+F / Ctrl+H | Find / Find & replace in the note |
 | Ctrl+click a link | Open it in the browser |
 | Ctrl+S | Save to Library (title & tags) |
+| Tag button in the toolbar | Edit the note's tags in place |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+Shift+H | Version history |
 | Ctrl+Shift+S | Save a copy as a file |

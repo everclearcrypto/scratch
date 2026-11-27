@@ -16,7 +16,7 @@ import { Toolbar } from './Toolbar';
 import { Logo } from './Logo';
 import { useUi } from './uiStore';
 import { Browser } from './Browser';
-import { TagChip } from './TagInput';
+import { NoteTags } from './NoteTags';
 import { PlainToolbar } from './PlainToolbar';
 import { FindBar } from './FindBar';
 import { ConflictBanner } from './Conflicts';
@@ -110,6 +110,12 @@ export function Workspace() {
     else if (splitNote && !splitNote.loaded) void ensureLoaded(splitNote.id);
   }, [splitId, activeId, openIds, splitNote]);
 
+  // The tag editor belongs to the note it was opened on.
+  useEffect(() => {
+    const t = useUi.getState().tagEditId;
+    if (t && t !== activeId) useUi.getState().setTagEdit(null);
+  }, [activeId]);
+
   // Closed notes load their content on first open.
   useEffect(() => {
     if (activeNote && !activeNote.loaded) void ensureLoaded(activeNote.id);
@@ -152,16 +158,7 @@ export function Workspace() {
             ))}
           {activeNote?.conflictOf && <ConflictBanner note={activeNote} />}
           <FindBar />
-          {activeNote && activeNote.tags.length > 0 && (
-            <div className="tag-bar">
-              {activeNote.tags.map((t) => (
-                <TagChip key={t} name={t} onClick={() => useUi.getState().setView('library', t)} />
-              ))}
-              <button className="tag-bar-edit" onClick={() => useUi.getState().setSaveDialog(activeNote.id)}>
-                Edit
-              </button>
-            </div>
-          )}
+          {activeNote && <NoteTags note={activeNote} />}
           <div className="panes">
             {mounted
               .filter((id) => info[id]?.loaded)

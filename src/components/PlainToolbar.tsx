@@ -1,4 +1,4 @@
-import { Clock, FileType2, History, Search, StickyNote } from 'lucide-react';
+import { Clock, FileType2, History, Search, StickyNote, Tag } from 'lucide-react';
 import { insertTimestamp } from '../lib/daily';
 import { useStore } from '../state/store';
 import { SYNTAXES } from '../editor/codemirror';
@@ -51,6 +51,9 @@ export function PlainToolbar({ id }: { id: string }) {
       </button>
       <button className="tb-btn" title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}>
         <Search size={16} />
+      </button>
+      <button className="tb-btn" title="Tags" onClick={() => useUi.getState().setTagEdit(id)}>
+        <Tag size={16} />
       </button>
       <button className="tb-btn" title="Version history (Ctrl+Shift+H)" onClick={() => useUi.getState().setHistory(id)}>
         <History size={16} />

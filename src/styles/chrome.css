@@ -364,7 +364,31 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+}
+.tabs-scroll.fade-right {
   mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.tabs-scroll.fade-left {
+  mask-image: linear-gradient(90deg, transparent, #000 24px);
+}
+.tabs-scroll.fade-left.fade-right {
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.tab-nav {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.tab-nav:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.tab-nav:disabled {
+  opacity: 0.3;
 }
 .tabs-scroll::-webkit-scrollbar {
   display: none;
@@ -1503,15 +1527,72 @@ code.path {
   margin-top: 2px;
 }
 
-/* Archive button beside close (tabs, sidebar rows) */
-.tab-archive,
-.row-archive {
-  margin-right: -3px;
+/* Note actions: Archive · Trash · Close. Archive and Trash appear on hover,
+   over the end of the title (which fades), so nothing changes width. */
+.tab {
+  min-width: 140px;
+  max-width: 250px;
+  padding-right: 30px;
 }
-.tab.active:not(:hover) .tab-archive {
+.tab.pinned {
+  min-width: 0;
+  padding-right: 28px;
+}
+.row {
+  padding-right: 32px;
+}
+.note-actions {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  transform: translateY(-50%);
+}
+.row-actions {
+  right: 6px;
+}
+.na-btn {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--faint);
+  transition: opacity 100ms, background 100ms, color 100ms;
+}
+.na-close {
   opacity: 0;
 }
-.tab-archive:hover,
-.row-archive:hover {
-  color: var(--accent-text);
+.tab:hover .na-close,
+.tab.active .na-close,
+.row:hover .na-close {
+  opacity: 1;
+}
+.na-quick {
+  display: none;
+}
+.tab:hover .na-quick,
+.row:hover .na-quick {
+  display: grid;
+}
+.na-btn:hover {
+  background: var(--press);
+  color: var(--text);
+}
+.na-trash:hover {
+  color: var(--danger);
+}
+.na-pin {
+  margin-right: 4px;
+  color: var(--faint);
+}
+.tab:hover:has(.na-quick) .tab-title,
+.row:hover:has(.na-quick) .row-title {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 58px), transparent calc(100% - 42px));
+}
+.tab.dragging .na-quick,
+.row.dragging .na-quick {
+  display: none;
 }

@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Layers, Library, Pencil, Pin, Plus, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
+import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Layers, Library, Pencil, Pin, Plus, Search, Tag, Trash2, HardDrive } from 'lucide-react';
 import { createLibrary, renameLibrary, switchLibrary, useLibraries } from '../state/libraries';
 import { useSync } from '../persist/sync';
 import { deleteCollection, renameCollection, useCollections } from '../state/collections';
@@ -15,7 +15,7 @@ import { noteMenu } from './noteMenu';
 import { NoteIcon } from './NoteIcon';
 import { RenameInput } from './RenameInput';
 import { NewNoteButton } from './TabBar';
-import { ArchiveButton } from './ArchiveButton';
+import { NoteActions } from './NoteActions';
 import { useSettings } from '../state/settings';
 import { useUi, type BrowserView } from './uiStore';
 
@@ -63,16 +63,7 @@ function Row({ id }: { id: string }) {
         <span className={`row-title${note.title === null && !note.plain.trim() ? ' untitled' : ''}`}>{title}</span>
       )}
       {note.pinned && <Pin size={11} className="row-pin" />}
-      <ArchiveButton id={id} title={title} className="row-close row-archive" />
-      <button
-        className="row-close"
-        aria-label={`Close ${title}`}
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={() => close(id)}
-      >
-        <X size={12} strokeWidth={2.25} />
-      </button>
+      <NoteActions id={id} title={title} pinned={false} kind="row" />
     </div>
   );
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.3 — 2026-11-27
+
+Tags on the note, and quicker tidying.
+
+- **Tag a note right where it is**: the **tag button** in the toolbar (next to version history), or right-click a tab or sidebar note → **Tags…**, opens a tag box under the toolbar. Type and press Enter; your existing tags are suggested as you type. Click into the note, press Esc or **Done** when finished. No need to save to the Library first. The palette has *Edit tags* too.
+- **Archive · Trash · Close** on every tab and sidebar note: hover and the Archive and Trash buttons appear beside the X. Both have Undo. Turn the extra two off in Settings → Layout.
+- Tabs are a bit wider, and when they don't all fit, **◀ ▶ buttons** appear at the ends of the tab bar (the mouse wheel scrolls them too).
+- **Select all** at the top of every note list (Library, Inbox, Recently closed, Archive, Trash, search, collections). It selects everything the current filter shows.
 ## 0.8.2 — 2026-11-27
 
 Fewer things you didn't ask for.

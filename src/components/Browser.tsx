@@ -294,6 +294,8 @@ export function Browser() {
 
   const s = useStore.getState();
   const sel = [...selected].filter((id) => notes[id]);
+  // "Select all" means every note the current filter shows, not just the rendered chunk.
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.n.id));
   const toggle = (id: string) =>
     setSelected((cur) => {
       const next = new Set(cur);
@@ -455,6 +457,21 @@ export function Browser() {
           }}
         >
           {rows.length === 0 && <div className="browser-empty">{view === 'search' && q.trim() ? 'No notes match.' : meta.empty}</div>}
+          {rows.length > 1 && (
+            <label className="select-all">
+              <span className="nr-check">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = sel.length > 0 && !allSelected;
+                  }}
+                  onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.n.id)))}
+                />
+              </span>
+              {allSelected ? `All ${rows.length} selected` : `Select all ${rows.length}`}
+            </label>
+          )}
           {rows.slice(0, limit).map(({ n, snippet }) => {
             const checked = selected.has(n.id);
             return (

@@ -31,6 +31,8 @@ export const useUi = create<{
   viewTag: string | null;
   /** Note whose Save to Library / tags dialog is open. */
   saveDialogId: string | null;
+  /** Note whose tags are being edited in place (tag bar under the toolbar). */
+  tagEditId: string | null;
   /** Note whose version history is open. */
   historyId: string | null;
   /** Find bar: closed, find only, or find + replace. `seed` prefills the search. */
@@ -48,6 +50,7 @@ export const useUi = create<{
   setImport: (open: boolean) => void;
   setView: (view: BrowserView | null, tag?: string | null) => void;
   setSaveDialog: (id: string | null) => void;
+  setTagEdit: (id: string | null) => void;
   setHistory: (id: string | null) => void;
   openFind: (mode: 'find' | 'replace', seed?: string) => void;
   closeFind: () => void;
@@ -63,6 +66,7 @@ export const useUi = create<{
   view: null,
   viewTag: null,
   saveDialogId: null,
+  tagEditId: null,
   historyId: null,
   find: null,
   confirm: null,
@@ -75,6 +79,7 @@ export const useUi = create<{
   setImport: (open) => set({ importOpen: open }),
   setView: (view, tag = null) => set({ view, viewTag: tag }),
   setSaveDialog: (id) => set({ saveDialogId: id }),
+  setTagEdit: (id) => set({ tagEditId: id }),
   setHistory: (id) => set({ historyId: id }),
   openFind: (mode, seed = '') => set({ find: { mode, seed, nonce: Date.now() } }),
   closeFind: () => set({ find: null }),

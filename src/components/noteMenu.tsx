@@ -7,6 +7,16 @@ import { useUi } from './uiStore';
 
 const I = 15;
 
+/** Show the note and open its tag editor (under the toolbar). */
+export function editTags(id: string) {
+  const s = useStore.getState();
+  const ui = useUi.getState();
+  if (ui.splitId === id) ui.setSplit(null);
+  s.activate(id);
+  ui.setView(null);
+  ui.setTagEdit(id);
+}
+
 /** Right-click menu shared by tabs and sidebar rows. */
 export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
   const s = useStore.getState();
@@ -42,9 +52,10 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
       },
     },
     { kind: 'sep' },
+    { label: 'Tags…', icon: <Tag size={I} />, onSelect: () => editTags(id) },
     {
       label: inLibrary ? 'Title & tags…' : 'Save to Library…',
-      icon: inLibrary ? <Tag size={I} /> : <BookMarked size={I} />,
+      icon: <BookMarked size={I} />,
       shortcut: 'Ctrl+S',
       onSelect: () => ui.setSaveDialog(id),
     },

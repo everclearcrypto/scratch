@@ -173,10 +173,10 @@ export function SettingsPanel() {
               <Toggle on={s.showToolbar} onChange={(showToolbar) => set({ showToolbar })} label="Formatting toolbar" />
               <Toggle on={s.showStatus} onChange={(showStatus) => set({ showStatus })} label="Status bar" />
               <Toggle
-                on={s.showArchiveButton}
-                onChange={(showArchiveButton) => set({ showArchiveButton })}
-                label="Archive button on tabs"
-                hint="Next to the close button: puts the note in the Archive in one click"
+                on={s.showQuickActions}
+                onChange={(showQuickActions) => set({ showQuickActions })}
+                label="Archive and Trash buttons on tabs"
+                hint="Shown on hover beside the close button, on tabs and in the sidebar"
               />
               <div className="sheet-label">Sidebar</div>
               <Toggle

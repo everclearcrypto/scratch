@@ -50,6 +50,7 @@ export function allCommands(): Command[] {
   ];
   if (note) {
     cmds.push(
+      { id: 'tags', label: 'Edit tags', group: 'This note', keywords: 'tag label category', run: withNote((id) => ui.setTagEdit(id)) },
       { id: 'save-lib', label: note.status === 'library' ? 'Edit title & tags…' : 'Save to Library…', group: 'This note', shortcut: 'Ctrl+S', keywords: 'tag rename keep', run: withNote((id) => ui.setSaveDialog(id)) },
       { id: 'rename', label: 'Rename note', group: 'This note', shortcut: 'F2', run: withNote((id) => s.setRenaming({ id, where: settings.showTabs ? 'tab' : 'sidebar' })) },
       { id: 'history', label: 'Version history…', group: 'This note', shortcut: 'Ctrl+Shift+H', keywords: 'restore undo revisions', run: withNote((id) => ui.setHistory(id)) },

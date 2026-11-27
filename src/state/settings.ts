@@ -24,7 +24,7 @@ export interface Settings {
   showInbox: boolean;
   showRecent: boolean;
   /** Small archive button next to the close button on tabs and sidebar rows. */
-  showArchiveButton: boolean;
+  showQuickActions: boolean;
   tabColorStyle: 'background' | 'icon';
   defaultFormat: NoteFormat;
   editorSize: number;
@@ -70,7 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showToday: true,
   showInbox: true,
   showRecent: true,
-  showArchiveButton: true,
+  showQuickActions: true,
   tabColorStyle: 'background',
   defaultFormat: 'rich',
   editorSize: 15,

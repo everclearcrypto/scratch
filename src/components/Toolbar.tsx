@@ -3,7 +3,7 @@ import { useEditorState } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
 import {
   Bold, ChevronDown, Code, Highlighter, Image as ImageIcon, Italic, Link2, List, ListChecks, ListOrdered,
-  Minus, Quote, SquareCode, Strikethrough, Table, Underline, Baseline, Redo2, Undo2, History, Paperclip, Search,
+  Minus, Quote, SquareCode, Strikethrough, Table, Underline, Baseline, Redo2, Undo2, History, Paperclip, Search, Tag,
   Clock, BetweenHorizontalStart, BetweenHorizontalEnd, BetweenVerticalStart, BetweenVerticalEnd, Rows3, Columns3, Trash2, PanelTop,
 } from 'lucide-react';
 import { attachFiles } from '../lib/actions';
@@ -136,6 +136,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       )}
       <span className="grow" />
       <Btn title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}><Search size={I} /></Btn>
+      <Btn title="Tags" onClick={() => { const id = useStore.getState().activeId; if (id) useUi.getState().setTagEdit(id); }}><Tag size={I} /></Btn>
       <Btn title="Version history (Ctrl+Shift+H)" onClick={() => { const id = useStore.getState().activeId; if (id) useUi.getState().setHistory(id); }}><History size={I} /></Btn>
       {useStore.getState().activeId && <NoteTypeSwitch id={useStore.getState().activeId!} />}
 
