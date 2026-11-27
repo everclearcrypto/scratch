@@ -33,6 +33,7 @@ export function rowToNote(r: NoteRow, content: string | undefined): Note {
     hasImages: r.hasImages,
     syntax: r.syntax,
     lineNumbers: r.lineNumbers ?? null,
+    groupId: r.groupId ?? null,
     conflictOf: r.conflictOf,
     conflictDevice: r.conflictDevice,
     loaded: false,
@@ -48,6 +49,15 @@ export async function boot() {
     // Browser preview (design screenshots): sample notes, nothing saved.
     const seed = previewNotes();
     useStore.getState().load(seed, { openIds: seed.map((n) => n.id), activeId: seed[1].id });
+    if (new URLSearchParams(location.search).has('groups')) {
+      // Screenshot sample: two groups and a labelled divider.
+      const s = useStore.getState();
+      const [meal, untitled, dye, misc, prompt, cancel] = seed.map((n) => n.id);
+      s.createGroup('Energize', [prompt, cancel]);
+      s.createGroup('Final Fantasy XIV', [dye, misc]);
+      s.setDividerLabel(s.addDivider(untitled), 'Later');
+      void meal;
+    }
     return;
   }
 
@@ -61,6 +71,8 @@ export async function boot() {
   } catch {
     /* fall back to an empty workspace; notes are untouched */
   }
+  // Groups before notes, so membership shows straight away.
+  useStore.getState().setGroups(await backend.listGroups());
   const known = new Set(rows.map((r) => r.id));
   rows.forEach((r) => r.contentHlc && knownHlc.set(r.id, r.contentHlc));
   const openIds = (ws.openIds ?? []).filter((id) => known.has(id));

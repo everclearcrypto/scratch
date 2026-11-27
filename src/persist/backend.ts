@@ -1,4 +1,4 @@
-import type { NoteFormat, NoteStatus, TabColor } from '../types';
+import type { NoteFormat, NoteGroup, NoteStatus, TabColor } from '../types';
 
 // Typed bridge to the Rust commands in src-tauri/src. Only used inside the
 // desktop app; the browser preview never calls these.
@@ -21,6 +21,7 @@ export interface NoteRow {
   tags: string[];
   syntax: string | null;
   lineNumbers?: boolean | null;
+  groupId?: string | null;
   contentHlc: string | null;
   conflictOf: string | null;
   conflictDevice: string | null;
@@ -129,6 +130,7 @@ export interface SyncReport {
   changed: string[];
   deleted: string[];
   conflicts: string[];
+  groupsChanged?: boolean;
   uploaded: boolean;
   attachmentsDown: number;
   attachmentsUp: number;
@@ -168,6 +170,10 @@ export const backend = {
   setTagColor: (name: string, color: TabColor | null) => invoke<void>('set_tag_color', { name, color }),
   renameTag: (from: string, to: string) => invoke<void>('rename_tag', { from, to }),
   deleteTag: (name: string) => invoke<void>('delete_tag', { name }),
+
+  listGroups: () => invoke<NoteGroup[]>('list_groups'),
+  saveGroups: (groups: NoteGroup[]) => invoke<void>('save_groups', { groups }),
+  deleteGroups: (ids: string[]) => invoke<void>('delete_groups', { ids }),
 
   searchNotes: (query: string, includeArchived: boolean, includeTrashed: boolean) =>
     invoke<SearchHit[]>('search_notes', { query, includeArchived, includeTrashed }),

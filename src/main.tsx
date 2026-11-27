@@ -6,6 +6,7 @@ import './styles/global.css';
 import './styles/chrome.css';
 import './styles/editor.css';
 import './styles/surfaces.css';
+import './styles/groups.css';
 import './styles/library.css';
 import './styles/capture.css';
 import App from './App';

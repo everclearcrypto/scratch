@@ -4,7 +4,10 @@ import { chromium } from 'playwright-core';
 
 const phase = process.argv[2];
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9223');
-const page = browser.contexts()[0].pages()[0];
+let page;
+for (const p of browser.contexts()[0].pages())
+  if ((await p.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null)) === 'main') page = p;
+page ??= browser.contexts()[0].pages()[0];
 await page.waitForSelector('.app');
 page.setDefaultTimeout(5000);
 let failed = 0;

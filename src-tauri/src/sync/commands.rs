@@ -165,6 +165,8 @@ pub struct SyncReport {
     pub changed: Vec<String>,
     pub deleted: Vec<String>,
     pub conflicts: Vec<String>,
+    /// Sidebar groups changed (the UI reloads them).
+    pub groups_changed: bool,
     pub uploaded: bool,
     pub attachments_down: usize,
     pub attachments_up: usize,
@@ -231,6 +233,7 @@ pub(crate) fn run_sync(state: &AppState) -> Result<SyncReport, String> {
         rep.changed.extend(m.changed);
         rep.deleted.extend(m.deleted);
         rep.conflicts.extend(m.conflicts);
+        rep.groups_changed |= m.groups_changed;
     }
 
     // 2. Images and files they refer to.

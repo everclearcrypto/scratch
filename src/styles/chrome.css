@@ -625,6 +625,11 @@
   box-shadow: var(--shadow-pop);
   animation: pop-in 110ms ease-out;
 }
+.menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
 .menu-item {
   display: flex;
   align-items: center;

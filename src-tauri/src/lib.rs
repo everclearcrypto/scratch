@@ -123,6 +123,21 @@ fn delete_tag(state: State<'_, AppState>, name: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn list_groups(state: State<'_, AppState>) -> Result<Vec<db::GroupInfo>, String> {
+    with_db(&state, |c| db::list_groups(c))
+}
+
+#[tauri::command]
+fn save_groups(state: State<'_, AppState>, groups: Vec<db::GroupInfo>) -> Result<(), String> {
+    with_db(&state, |c| db::save_groups(c, &groups, now_ms()))
+}
+
+#[tauri::command]
+fn delete_groups(state: State<'_, AppState>, ids: Vec<String>) -> Result<(), String> {
+    with_db(&state, |c| db::delete_groups(c, &ids, now_ms()))
+}
+
+#[tauri::command]
 fn search_notes(
     state: State<'_, AppState>,
     query: String,
@@ -262,6 +277,9 @@ pub fn run() {
             set_tag_color,
             rename_tag,
             delete_tag,
+            list_groups,
+            save_groups,
+            delete_groups,
             search_notes,
             expired_trash,
             open_url,

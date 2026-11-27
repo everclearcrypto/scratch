@@ -281,6 +281,7 @@ mod tests {
             search_title: "Kept".into(),
             syntax: None,
             line_numbers: None,
+            group_id: None,
             base_hlc: None,
         };
         db::save_notes(&mut conn, &[n], 1).unwrap();

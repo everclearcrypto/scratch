@@ -22,6 +22,8 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **In-app updates (0.8.0).** Signed releases on GitHub (`scripts/release.ps1`), checks on start and every 6 h, update dialog with release notes, save-before-install. Tested with a real install updating itself.
 
+- **Sidebar groups and dividers (0.11.0).** Named, coloured, foldable groups of open notes in the sidebar and tab bar, with drag and drop; labelled dividers. Membership and group names sync; placement is per PC.
+
 - **Web clipper (0.9.0).** Browser extension for Chromium browsers and Firefox over native messaging; selection, image, link and page clips become background tabs; clips queue safely when Scratch is closed and start it in the tray.
 
 ## Next

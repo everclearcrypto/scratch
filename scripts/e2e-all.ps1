@@ -21,7 +21,8 @@ $suites = @(
   @("library", "e2e-library.mjs", @("run", "verify")),
   @("editing", "e2e-editing.mjs", @("run", "verify")),
   @("system", "e2e-system.mjs", @("run", "verify")),
-  @("polish", "e2e-polish.mjs", @("run", "verify"))
+  @("polish", "e2e-polish.mjs", @("run", "verify")),
+  @("groups", "e2e-groups.mjs", @("create", "verify"))
 )
 foreach ($s in $suites) {
   $dir = Join-Path $Root $s[0]

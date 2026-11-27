@@ -19,7 +19,7 @@ export const useSaveStatus = create<{ state: SaveState; error: string | null; at
   at: Date.now(),
 }));
 
-const WS_KEYS: (keyof Workspace)[] = ['openIds', 'activeId', 'closedStack', 'sidebarWidth', 'alwaysOnTop'];
+const WS_KEYS: (keyof Workspace)[] = ['openIds', 'activeId', 'closedStack', 'sidebarWidth', 'alwaysOnTop', 'layout', 'dividers', 'collapsed'];
 
 /** Content clock each note's text is based on (sent as baseHlc). */
 export const knownHlc = new Map<string, string>();
@@ -36,6 +36,8 @@ export function setConflictHandler(fn: (ids: string[]) => void) {
 
 const dirty = new Set<string>();
 const deleted = new Set<string>();
+const groupsDirty = new Set<string>();
+const groupsDeleted = new Set<string>();
 let workspaceDirty = false;
 let timer: number | undefined;
 let chain: Promise<void> = Promise.resolve();
@@ -55,6 +57,7 @@ export function toSave(n: Note): NoteSave {
     prevStatus: n.prevStatus,
     syntax: n.syntax ?? null,
     lineNumbers: n.lineNumbers ?? null,
+    groupId: n.groupId ?? null,
     baseHlc: n.loaded ? (knownHlc.get(n.id) ?? null) : null,
     status: n.status,
     pinned: n.pinned,
@@ -66,7 +69,16 @@ export function toSave(n: Note): NoteSave {
 }
 
 export function workspaceOf(s: AppState): Workspace {
-  return { openIds: s.openIds, activeId: s.activeId, closedStack: s.closedStack, sidebarWidth: s.sidebarWidth, alwaysOnTop: s.alwaysOnTop };
+  return {
+    openIds: s.openIds,
+    activeId: s.activeId,
+    closedStack: s.closedStack,
+    sidebarWidth: s.sidebarWidth,
+    alwaysOnTop: s.alwaysOnTop,
+    layout: s.layout,
+    dividers: s.dividers,
+    collapsed: s.collapsed,
+  };
 }
 
 function schedule(delay = SAVE_DELAY) {
@@ -74,18 +86,27 @@ function schedule(delay = SAVE_DELAY) {
   timer = window.setTimeout(() => void flush(), delay);
 }
 
+const pending = () => dirty.size || deleted.size || groupsDirty.size || groupsDeleted.size || workspaceDirty;
+
 async function run() {
-  if (!dirty.size && !deleted.size && !workspaceDirty) return;
+  if (!pending()) return;
   const s = useStore.getState();
   const ids = [...dirty];
   const del = [...deleted];
+  const gIds = [...groupsDirty];
+  const gDel = [...groupsDeleted];
   const ws = workspaceDirty;
   dirty.clear();
   deleted.clear();
+  groupsDirty.clear();
+  groupsDeleted.clear();
   workspaceDirty = false;
 
   useSaveStatus.setState({ state: 'saving' });
   try {
+    // Groups first, so a note never points at a group that isn't saved yet.
+    const groupSaves = gIds.map((id) => s.groups[id]).filter(Boolean);
+    if (groupSaves.length) await backend.saveGroups(groupSaves);
     const saves = ids.map((id) => s.notes[id]).filter(Boolean).map(toSave);
     if (saves.length) {
       const out = await backend.saveNotes(saves);
@@ -93,12 +114,15 @@ async function run() {
       if (out?.conflicts?.length) onConflicts(out.conflicts);
     }
     if (del.length) await backend.deleteNotes(del);
+    if (gDel.length) await backend.deleteGroups(gDel);
     if (ws) await backend.setKv('workspace', JSON.stringify(workspaceOf(s)));
-    if (!dirty.size && !deleted.size && !workspaceDirty) useSaveStatus.setState({ state: 'saved', error: null, at: Date.now() });
+    if (!pending()) useSaveStatus.setState({ state: 'saved', error: null, at: Date.now() });
   } catch (e) {
     // Put everything back; the newest in-memory state is written on retry.
     ids.forEach((id) => dirty.add(id));
     del.forEach((id) => deleted.add(id));
+    gIds.forEach((id) => groupsDirty.add(id));
+    gDel.forEach((id) => groupsDeleted.add(id));
     if (ws) workspaceDirty = true;
     useSaveStatus.setState({ state: 'error', error: String(e) });
     schedule(RETRY_DELAY);
@@ -134,6 +158,22 @@ export function startAutosave() {
           if (remoteDeleted.delete(id)) continue;
           deleted.add(id);
           dirty.delete(id);
+          changed = true;
+        }
+      }
+    }
+    if (s.groups !== prev.groups) {
+      for (const id in s.groups) {
+        if (s.groups[id] !== prev.groups[id]) {
+          groupsDirty.add(id);
+          groupsDeleted.delete(id);
+          changed = true;
+        }
+      }
+      for (const id in prev.groups) {
+        if (!(id in s.groups)) {
+          groupsDeleted.add(id);
+          groupsDirty.delete(id);
           changed = true;
         }
       }

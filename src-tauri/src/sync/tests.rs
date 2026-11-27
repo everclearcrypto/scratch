@@ -49,6 +49,7 @@ fn note(id: &str, text: &str, now: i64) -> NoteSave {
         search_title: String::new(),
         syntax: None,
         line_numbers: None,
+        group_id: None,
         base_hlc: None,
     }
 }
@@ -275,5 +276,43 @@ fn libraries_never_mix() {
     let other_personal = device(&r, "bahamut", "personal");
     sync(&other_personal);
     assert_eq!(ids(&other_personal), vec!["p"]);
+    let _ = std::fs::remove_dir_all(&r);
+}
+
+#[test]
+fn groups_and_membership_follow_the_notes() {
+    let r = root("sidebar-groups");
+    let (odin, baha) = (device(&r, "odin", "personal"), device(&r, "bahamut", "personal"));
+    let g = |name: &str, color: Option<&str>| db::GroupInfo { id: "g1".into(), name: name.into(), color: color.map(Into::into) };
+    db::save_groups(&mut odin.db.lock().unwrap(), &[g("Energize", Some("teal"))], 1_000).unwrap();
+    let mut a = note("a", "job notes", 1_000);
+    a.group_id = Some("g1".into());
+    save(&odin, a, 1_000);
+    sync(&odin);
+    let rep = sync(&baha);
+    assert!(rep.groups_changed);
+    assert_eq!(db::list_groups(&baha.db.lock().unwrap()).unwrap(), vec![g("Energize", Some("teal"))]);
+    assert_eq!(stored(&baha, "a").unwrap().group_id.as_deref(), Some("g1"));
+
+    // Renamed on Bahamut → Odin. Saving the same thing again changes nothing.
+    db::save_groups(&mut baha.db.lock().unwrap(), &[g("Energize job", Some("teal"))], 2_000).unwrap();
+    sync(&baha);
+    assert!(sync(&odin).groups_changed);
+    assert_eq!(db::list_groups(&odin.db.lock().unwrap()).unwrap()[0].name, "Energize job");
+    db::save_groups(&mut odin.db.lock().unwrap(), &[g("Energize job", Some("teal"))], 3_000).unwrap();
+    sync(&odin);
+    assert!(!sync(&baha).groups_changed, "an unchanged save doesn't bounce back");
+
+    // Ungrouped on Odin: the note leaves the group and the group goes everywhere.
+    let mut loose = note("a", "job notes", 4_000);
+    loose.content = None;
+    save(&odin, loose, 4_000);
+    db::delete_groups(&mut odin.db.lock().unwrap(), &["g1".into()], 4_000).unwrap();
+    sync(&odin);
+    sync(&baha);
+    assert!(db::list_groups(&baha.db.lock().unwrap()).unwrap().is_empty());
+    let b = stored(&baha, "a").unwrap();
+    assert_eq!(b.group_id, None);
+    assert_eq!(b.content, "job notes", "the note itself is untouched");
     let _ = std::fs::remove_dir_all(&r);
 }

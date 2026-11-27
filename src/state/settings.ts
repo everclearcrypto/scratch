@@ -30,6 +30,8 @@ export interface Settings {
   tabColorStyle: 'background' | 'icon';
   /** Same choice for notes in the sidebar. */
   sidebarColorStyle: 'background' | 'icon';
+  /** Sidebar groups: tinted background + outline, or outline only. */
+  groupColorStyle: 'background' | 'outline';
   defaultFormat: NoteFormat;
   editorSize: number;
   /** Days before notes in Trash are deleted for good; 0 = never. */
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showQuickActions: true,
   tabColorStyle: 'background',
   sidebarColorStyle: 'icon',
+  groupColorStyle: 'background',
   defaultFormat: 'rich',
   editorSize: 15,
   trashRetentionDays: 0,
@@ -145,6 +148,7 @@ export function applySettings(s: Settings) {
   root.dataset.status = s.statusStyle;
   root.dataset.tabcolor = s.tabColorStyle;
   root.dataset.rowcolor = s.sidebarColorStyle;
+  root.dataset.groupcolor = s.groupColorStyle;
   root.dataset.black = String(mode === 'dark' && s.pureBlack);
   root.style.colorScheme = mode;
   root.style.background = p.bg0;

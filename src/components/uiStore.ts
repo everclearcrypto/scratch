@@ -18,6 +18,8 @@ export interface PromptRequest {
   label: string;
   initial?: string;
   confirmLabel: string;
+  /** Accept an empty value (e.g. clearing a label). */
+  allowEmpty?: boolean;
   onSubmit: (value: string) => void;
 }
 

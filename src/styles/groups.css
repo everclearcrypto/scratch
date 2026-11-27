@@ -1,0 +1,240 @@
+/* Sidebar groups and dividers, and their tab-bar counterparts (components/OpenList.tsx, TabBar.tsx).
+   --gc is the group's colour; uncoloured groups fall back to neutral greys.
+   Text uses the colour mixed toward --text so it stays readable under a
+   blue-light filter (contrast by brightness, not hue). */
+
+.side-group {
+  --g: var(--gc, color-mix(in oklab, var(--text) 45%, var(--bg2)));
+  position: relative;
+  margin: 6px 0 5px;
+  padding: 0 3px 3px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in oklab, var(--g) 38%, transparent);
+  background: color-mix(in oklab, var(--g) 7%, transparent);
+  transition: border-color 140ms, background 140ms, box-shadow 140ms;
+}
+:root[data-mode='light'] .side-group {
+  border-color: color-mix(in oklab, var(--g) 45%, transparent);
+  background: color-mix(in oklab, var(--g) 8%, transparent);
+}
+:root[data-groupcolor='outline'] .side-group {
+  background: none;
+}
+.side-group.folded {
+  padding-bottom: 0;
+}
+.side-group.drop-target {
+  border-color: color-mix(in oklab, var(--g) 80%, transparent);
+  background: color-mix(in oklab, var(--g) 14%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--g) 18%, transparent);
+}
+/* While its title is being dragged, the box steps aside. */
+.side-group.moving {
+  border-color: transparent;
+  background: none;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 4px 0 6px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+  color: color-mix(in oklab, var(--g) 62%, var(--text));
+  cursor: pointer;
+  user-select: none;
+}
+.group-head:hover {
+  color: var(--text);
+}
+.group-head.dragging {
+  z-index: 10;
+  background: var(--bg3);
+  box-shadow: var(--shadow-pop);
+  border: 1px solid color-mix(in oklab, var(--g) 55%, transparent);
+}
+.group-chevron {
+  flex: none;
+  opacity: 0.8;
+  transform: rotate(90deg);
+  transition: transform 140ms ease;
+}
+.side-group.folded .group-chevron {
+  transform: none;
+}
+.group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.group-count {
+  flex: none;
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.side-group:not(.folded) .group-count {
+  opacity: 0;
+  transition: opacity 140ms;
+}
+.group-head:hover .group-count {
+  opacity: 1;
+}
+.sidebar.no-counts .side-group:not(.folded) .group-count {
+  display: none;
+}
+.group-add {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms, background 120ms;
+}
+.group-head:hover .group-add,
+.group-add:focus-visible {
+  opacity: 1;
+}
+.group-add:hover {
+  background: color-mix(in oklab, var(--g) 22%, transparent);
+  color: var(--text);
+}
+.group-body .row {
+  margin: 0;
+}
+.group-body .row + .row {
+  margin-top: 1px;
+}
+
+/* Dividers */
+.side-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 15px;
+  margin: 3px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+}
+.side-divider.labelled {
+  height: 22px;
+  margin-top: 6px;
+}
+.side-divider:hover {
+  background: var(--hover);
+}
+.side-divider.dragging {
+  z-index: 10;
+  background: var(--bg3);
+  box-shadow: var(--shadow-pop);
+}
+.divider-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border-strong);
+}
+.divider-label {
+  flex: none;
+  max-width: 75%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Room to drop a note at the very end, outside any group. */
+.side-end {
+  height: 26px;
+}
+
+/* Tab bar */
+.tab-group-chip {
+  --g: var(--gc, color-mix(in oklab, var(--text) 45%, var(--bg2)));
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  max-width: 150px;
+  height: 22px;
+  margin: 0 1px 0 4px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+  color: color-mix(in oklab, var(--g) 55%, var(--text));
+  background: color-mix(in oklab, var(--g) 20%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--g) 42%, transparent) inset;
+  transition: background 120ms;
+}
+.tab-group-chip:first-child {
+  margin-left: 0;
+}
+.tab-group-chip:hover {
+  background: color-mix(in oklab, var(--g) 30%, transparent);
+  color: var(--text);
+}
+.tgc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tgc-count {
+  font-size: 10px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+/* A line in the group's colour under its tabs (bridging the gaps between them). */
+.tab.grouped::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--gc, var(--faint)) 75%, transparent);
+  pointer-events: none;
+}
+.tab.grouped.dragging::before {
+  left: 6px;
+  right: 6px;
+}
+.tab-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--border-strong);
+}
+
+/* Little colour dot for groups in menus. */
+.menu-dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.menu-chevron {
+  color: var(--faint);
+  margin-right: -2px;
+}
+.menu-item.open {
+  background: var(--accent-soft);
+}

@@ -4,7 +4,7 @@ import { useStore } from './store';
 const s = () => useStore.getState();
 
 beforeEach(() => {
-  useStore.setState({ notes: {}, openIds: [], activeId: null, closedStack: [] });
+  useStore.setState({ notes: {}, openIds: [], activeId: null, closedStack: [], groups: {}, layout: [], dividers: {}, collapsed: [] });
 });
 
 describe('note lifecycle', () => {
@@ -134,5 +134,63 @@ describe('note lifecycle', () => {
     expect(s().openIds).toEqual([id]);
     expect(s().activeId).toBe(id);
     expect(s().closedStack).toEqual([]);
+  });
+});
+
+describe('groups', () => {
+  const open = (...texts: string[]) =>
+    texts.map((t) => {
+      const id = s().newNote('plain');
+      s().updatePlain(id, t);
+      return id;
+    });
+
+  it('creates a group where its first note was, with its own colour', () => {
+    const [a, b, c] = open('a', 'b', 'c');
+    const g = s().createGroup('Energize', [b, c]);
+    expect(s().layout).toEqual([a, `g:${g}`]);
+    expect(s().groups[g].color).toBe('teal');
+    const g2 = s().createGroup('FFXIV', [a]);
+    expect(s().groups[g2].color).not.toBe('teal');
+    expect(s().openIds).toEqual([a, b, c]);
+  });
+
+  it('moves notes in and out; leaving puts the note right after the group', () => {
+    const [a, b, c] = open('a', 'b', 'c');
+    const g = s().createGroup('G', [a]);
+    s().moveToGroup([c], g);
+    expect(s().openIds).toEqual([a, c, b]);
+    s().moveToGroup([a], null);
+    expect(s().layout).toEqual([`g:${g}`, a, b]);
+    expect(s().notes[a].groupId).toBeNull();
+  });
+
+  it('ungroup leaves every note (open or closed) loose and in place', () => {
+    const [a, b, c] = open('a', 'b', 'c');
+    const g = s().createGroup('G', [b, c]);
+    s().close(c);
+    s().ungroup(g);
+    expect(s().groups[g]).toBeUndefined();
+    expect(s().notes[c].groupId).toBeNull();
+    expect(s().layout).toEqual([a, b]);
+  });
+
+  it('showing a note in a folded group unfolds it', () => {
+    const [a, b] = open('a', 'b');
+    const g = s().createGroup('G', [a]);
+    s().toggleCollapsed(g, true);
+    s().activate(b);
+    expect(s().collapsed).toContain(g);
+    s().activate(a);
+    expect(s().collapsed).not.toContain(g);
+  });
+
+  it('dividers go after the item (after the group for a grouped note)', () => {
+    const [a, b] = open('a', 'b');
+    const g = s().createGroup('G', [a]);
+    const d = s().addDivider(a);
+    expect(s().layout).toEqual([`g:${g}`, `d:${d}`, b]);
+    s().removeDivider(d);
+    expect(s().layout).toEqual([`g:${g}`, b]);
   });
 });

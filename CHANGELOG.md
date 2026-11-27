@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0 — 2026-11-27
+
+Groups and dividers for your open notes. Database schema 6 (adds groups; the previous file is kept as `notes.pre-v6.bak`).
+
+- **Groups**: right-click a note → **Add to group → New group…** and name it (say *Energize*). Its notes sit together in the sidebar under a small title, inside an outline in the group's colour. Each new group gets its own colour; right-click the title to pick another.
+- **Drag** notes into a group, out of it, or between groups. Drag a group's title to move the whole group with its notes. Drop a note in the empty space at the bottom of the list to make it loose again at the end.
+- **Click a group's title to fold it** down to one line with a count. Opening a note that's folded away unfolds its group.
+- **Right-click a group's title** to rename it, change its colour, add a new note to it, fold it, close all its notes, or **Ungroup**. Ungroup only removes the group; its notes stay where they are.
+- **Tabs show groups too**, like browser tab groups: a coloured label in front of the group's tabs, with a line in the group's colour under them. Click the label to hide or show those tabs.
+- **Dividers**: right-click a note → **Add divider below**, or right-click empty space in the list. Drag dividers anywhere. Double-click one to give it a label, or leave it as a plain line.
+- **Close a grouped note and reopen it later, and it goes back into its group.** A group stays saved while none of its notes are open.
+- **Groups follow your notes to your other PC**: names, colours and who's in which group all sync. Where groups sit in the sidebar, which are folded, and dividers are kept per PC, like your open tabs.
+- Groups are separate from tags: tagging a note never moves it into a group.
+- Settings → Layout → Note colours → **Groups**: *Tinted* (default) or *Outline only*.
+- Right-click menus can now have submenus, and very long menus scroll instead of running off the screen.
+- Sync: update Scratch on both PCs. Until the other PC has 0.11, it shows "update this PC" instead of syncing.
+
 ## 0.10.4 — 2026-11-27
 
 - **Fixed: the Library and tags showed nothing** unless a note had been saved with Ctrl+S, so tags added from the toolbar seemed to do nothing. The Library now lists **all your notes** (open or closed, tagged or not), and clicking a tag shows every note with it. Only Archive and Trash stay separate. To see just notes saved to the Library, pick *Saved to Library only* in the Library's filter.

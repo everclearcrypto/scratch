@@ -10,7 +10,7 @@ use std::time::Duration;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
@@ -120,6 +120,21 @@ UPDATE tombstones SET hlc = printf('%013d:0000:legacy', deleted_at);
 /// v5: per-note line numbers (NULL = follow the setting, 0 off, 1 on).
 const SCHEMA_V5: &str = "ALTER TABLE notes ADD COLUMN line_numbers INTEGER;";
 
+/// v6: sidebar groups. A note's group (style clock) and the groups themselves
+/// (name/colour, newest wins by `hlc`; deletes are kept as `deleted = 1` so
+/// they sync). Where a group sits in the sidebar is per-PC workspace state.
+const SCHEMA_V6: &str = r#"
+ALTER TABLE notes ADD COLUMN group_id TEXT;
+CREATE TABLE note_groups (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    color      TEXT,
+    created_at INTEGER NOT NULL,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    hlc        TEXT NOT NULL DEFAULT ''
+);
+"#;
+
 /// Field groups that merge independently during sync.
 pub const GROUPS: [&str; 5] = ["content", "title", "status", "tags", "style"];
 
@@ -175,6 +190,9 @@ pub fn migrate(conn: &Connection, path: Option<&Path>) -> Result<(), String> {
     if version < 5 {
         tx.execute_batch(SCHEMA_V5).map_err(|e| format!("schema v5: {e}"))?;
     }
+    if version < 6 {
+        tx.execute_batch(SCHEMA_V6).map_err(|e| format!("schema v6: {e}"))?;
+    }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
@@ -202,6 +220,8 @@ pub struct NoteMeta {
     pub syntax: Option<String>,
     /// Line numbers for this note: None follows the setting.
     pub line_numbers: Option<bool>,
+    /// Sidebar group (None = loose).
+    pub group_id: Option<String>,
     /// Clock of the current content; the UI sends it back as `baseHlc`.
     pub content_hlc: Option<String>,
     /// Set on conflict copies: the note this copy came from, and where.
@@ -240,6 +260,8 @@ pub struct NoteSave {
     pub syntax: Option<String>,
     #[serde(default)]
     pub line_numbers: Option<bool>,
+    #[serde(default)]
+    pub group_id: Option<String>,
     /// Content clock the editor started from. A save whose base is older than
     /// what's stored (e.g. sync changed the note meanwhile) becomes a conflict copy.
     #[serde(default)]
@@ -263,7 +285,7 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
     let mut stmt = conn.prepare(
         "SELECT id, title, untitled_number, format, plain_text, status, pinned, color,
                 created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax,
-                json_extract(clocks, '$.content'), conflict_of, conflict_device, line_numbers
+                json_extract(clocks, '$.content'), conflict_of, conflict_device, line_numbers, group_id
          FROM notes ORDER BY updated_at DESC",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -288,6 +310,7 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
             conflict_of: r.get(16)?,
             conflict_device: r.get(17)?,
             line_numbers: r.get(18)?,
+            group_id: r.get(19)?,
         })
     })?;
     rows.map(|r| {
@@ -392,13 +415,14 @@ pub(crate) struct StoredNote {
     /// Content clock last shared through sync (common ancestor).
     pub content_base: Option<String>,
     pub line_numbers: Option<bool>,
+    pub group_id: Option<String>,
 }
 
 pub(crate) fn load_stored(conn: &Connection, id: &str) -> rusqlite::Result<Option<StoredNote>> {
     let row = conn
         .query_row(
             "SELECT content, plain_text, format, syntax, has_images, title, untitled_number, status, prev_status,
-                    trashed_at, pinned, color, clocks, content_base, line_numbers FROM notes WHERE id = ?1",
+                    trashed_at, pinned, color, clocks, content_base, line_numbers, group_id FROM notes WHERE id = ?1",
             [id],
             |r| {
                 Ok(StoredNote {
@@ -418,6 +442,7 @@ pub(crate) fn load_stored(conn: &Connection, id: &str) -> rusqlite::Result<Optio
                     tags: Vec::new(),
                     content_base: r.get(13)?,
                     line_numbers: r.get(14)?,
+                    group_id: r.get(15)?,
                 })
             },
         )
@@ -534,7 +559,7 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 if norm_tags(&n.tags) != norm_tags(&p.tags) {
                     bump("tags");
                 }
-                if n.pinned != p.pinned || n.color != p.color || n.line_numbers != p.line_numbers {
+                if n.pinned != p.pinned || n.color != p.color || n.line_numbers != p.line_numbers || n.group_id != p.group_id {
                     bump("style");
                 }
             }
@@ -543,8 +568,8 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
 
         tx.execute(
             "INSERT INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned,
-                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, line_numbers, rev)
-             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 1)
+                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, line_numbers, group_id, rev)
+             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, 1)
              ON CONFLICT(id) DO UPDATE SET
                 clocks = excluded.clocks,
                 title = excluded.title,
@@ -562,6 +587,7 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 has_images = CASE WHEN ?5 IS NULL THEN notes.has_images ELSE excluded.has_images END,
                 syntax = excluded.syntax,
                 line_numbers = excluded.line_numbers,
+                group_id = excluded.group_id,
                 rev = notes.rev + 1",
             params![
                 n.id,
@@ -581,7 +607,8 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 n.has_images as i64,
                 n.syntax,
                 clocks_json,
-                n.line_numbers
+                n.line_numbers,
+                n.group_id
             ],
         )?;
         set_note_tags(&tx, &n.id, &n.tags, now)?;
@@ -798,6 +825,59 @@ pub fn label_revision(conn: &Connection, id: i64, label: Option<&str>) -> rusqli
     Ok(())
 }
 
+// ───────────────────────────── Groups ─────────────────────────────
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupInfo {
+    pub id: String,
+    pub name: String,
+    pub color: Option<String>,
+}
+
+pub fn list_groups(conn: &Connection) -> rusqlite::Result<Vec<GroupInfo>> {
+    conn.prepare("SELECT id, name, color FROM note_groups WHERE deleted = 0 ORDER BY created_at, id")?
+        .query_map([], |r| Ok(GroupInfo { id: r.get(0)?, name: r.get(1)?, color: r.get(2)? }))?
+        .collect()
+}
+
+/// Create or update groups. Unchanged ones keep their clock, so saving what
+/// sync just delivered doesn't send it straight back.
+pub fn save_groups(conn: &mut Connection, groups: &[GroupInfo], now: i64) -> rusqlite::Result<()> {
+    let node = device_id(conn)?;
+    let tx = conn.transaction()?;
+    for g in groups {
+        let name = g.name.trim();
+        let name = if name.is_empty() { "Group" } else { name };
+        let prev: Option<(String, Option<String>, i64)> = tx
+            .query_row("SELECT name, color, deleted FROM note_groups WHERE id = ?1", [&g.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional()?;
+        if prev.as_ref().is_some_and(|(n, c, d)| n == name && *c == g.color && *d == 0) {
+            continue;
+        }
+        let hlc = crate::hlc::tick(&tx, &node, now)?;
+        tx.execute(
+            "INSERT INTO note_groups (id, name, color, created_at, deleted, hlc) VALUES (?1, ?2, ?3, ?4, 0, ?5)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color, deleted = 0, hlc = excluded.hlc",
+            params![g.id, name, g.color, now, hlc],
+        )?;
+    }
+    tx.commit()
+}
+
+/// Remove groups. Notes are untouched here: the UI moves them out first (and
+/// those saves sync as ordinary note changes). The row stays as a marker so
+/// the delete reaches other PCs.
+pub fn delete_groups(conn: &mut Connection, ids: &[String], now: i64) -> rusqlite::Result<()> {
+    let node = device_id(conn)?;
+    let tx = conn.transaction()?;
+    for id in ids {
+        let hlc = crate::hlc::tick(&tx, &node, now)?;
+        tx.execute("UPDATE note_groups SET deleted = 1, hlc = ?2 WHERE id = ?1 AND deleted = 0", params![id, hlc])?;
+    }
+    tx.commit()
+}
+
 // ───────────────────────────── Tags ─────────────────────────────
 
 #[derive(Debug, Serialize)]
@@ -971,6 +1051,7 @@ mod tests {
             search_title: String::new(),
             syntax: None,
             line_numbers: None,
+            group_id: None,
             base_hlc: None,
         }
     }
@@ -1160,9 +1241,68 @@ mod tests {
         let idx = load_index(&c).unwrap();
         assert_eq!(idx[0].line_numbers, None, "existing notes follow the setting");
         assert_eq!(load_contents(&c, &["old".into()]).unwrap()["old"], "kept text");
-        assert!(path.with_extension("pre-v5.bak").exists());
+        assert!(path.with_extension(format!("pre-v{SCHEMA_VERSION}.bak")).exists());
         drop(c);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn migrates_v5_to_v6_keeping_notes() {
+        let dir = std::env::temp_dir().join(format!("scratch-mig6-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("notes.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let c = Connection::open(&path).unwrap();
+            for s in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5] {
+                c.execute_batch(s).unwrap();
+            }
+            c.pragma_update(None, "user_version", 5).unwrap();
+            c.execute(
+                "INSERT INTO notes (id, format, content, plain_text, status, created_at, updated_at, opened_at, line_numbers)
+                 VALUES ('old', 'plain', 'kept text', 'kept text', 'scratch', 0, 0, 0, 1)",
+                [],
+            )
+            .unwrap();
+        }
+        let c = open(&path).unwrap();
+        let idx = load_index(&c).unwrap();
+        assert_eq!(idx[0].group_id, None, "existing notes start loose");
+        assert_eq!(idx[0].line_numbers, Some(true));
+        assert_eq!(load_contents(&c, &["old".into()]).unwrap()["old"], "kept text");
+        assert!(list_groups(&c).unwrap().is_empty());
+        assert!(path.with_extension("pre-v6.bak").exists());
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn groups_save_rename_and_delete() {
+        let mut c = mem();
+        let g = GroupInfo { id: "g1".into(), name: "  Energize ".into(), color: Some("teal".into()) };
+        save_groups(&mut c, &[g.clone()], 1_000).unwrap();
+        assert_eq!(list_groups(&c).unwrap()[0].name, "Energize", "trimmed");
+        let clock = |c: &Connection| c.query_row("SELECT hlc FROM note_groups WHERE id = 'g1'", [], |r| r.get::<_, String>(0)).unwrap();
+        let first = clock(&c);
+        save_groups(&mut c, &[GroupInfo { name: "Energize".into(), ..g.clone() }], 2_000).unwrap();
+        assert_eq!(clock(&c), first, "no change, no new clock");
+        save_groups(&mut c, &[GroupInfo { color: None, ..g.clone() }], 3_000).unwrap();
+        assert_ne!(clock(&c), first);
+
+        // Membership is a style change on the note, so it syncs.
+        save_notes(&mut c, &[note("a", Some("x"))], 1_000).unwrap();
+        let before = load_stored(&c, "a").unwrap().unwrap().clocks["style"].clone();
+        let mut n = note("a", None);
+        n.group_id = Some("g1".into());
+        save_notes(&mut c, &[n], 4_000).unwrap();
+        let s = load_stored(&c, "a").unwrap().unwrap();
+        assert_eq!(s.group_id.as_deref(), Some("g1"));
+        assert_ne!(s.clocks["style"], before);
+        assert_eq!(load_index(&c).unwrap()[0].group_id.as_deref(), Some("g1"));
+
+        delete_groups(&mut c, &["g1".into()], 5_000).unwrap();
+        assert!(list_groups(&c).unwrap().is_empty());
+        assert_eq!(load_contents(&c, &["a".into()]).unwrap()["a"], "x", "deleting a group never touches notes");
     }
 
     #[test]

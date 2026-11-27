@@ -75,6 +75,8 @@ Images and other files are stored once per content as `attachments/<sha256>.<ext
 
 Schema 3 adds `notes.syntax` (plain-text syntax mode: `markdown`, `json`, `javascript`, `python`, `css`, `html`, or NULL).
 
+Schema 6 adds sidebar groups: `notes.group_id` (in the `style` sync group, so membership travels with the note) and `note_groups(id, name, color, created_at, deleted, hlc)`. Group rows are never removed: Ungroup sets `deleted = 1` with a new clock so the delete reaches other PCs; saving an unchanged group keeps its clock, so a sync result written back doesn't bounce. Where groups and dividers sit in the Open list, and which are folded, are per-PC workspace state (`kv.workspace`: `layout`, `dividers`, `collapsed`). `src/lib/arrange.ts` keeps the layout and tab order consistent after every store change (a group's tabs always sit together; pinned notes come first and outside groups) and turns drags into moves (`applyDrop`).
+
 Schema 5 adds `notes.line_numbers` (NULL follows Settings → Editor for the note's kind, 0 off, 1 on). It belongs to the `style` sync group with pin and colour, and is left out of sync files when NULL. Rich notes are numbered with CSS counters (`.prose.numbered` in `editor.css`): one row per paragraph, heading, list item, quote line, code block, table or rule.
 
 ### Library boundary
@@ -125,8 +127,8 @@ Verified end-to-end: text typed 1 s before a forced process kill is present afte
 
 ## Sync (`src-tauri/src/sync/`)
 
-- **Clocks** (`hlc.rs`): `<wall ms:13>:<counter:4>:<device>`; string order = time order. Every save stamps changed field groups in `notes.clocks` (`content`, `title`, `status`, `tags`, `style`); deletes stamp tombstones; tag colours stamp `tags.hlc`.
-- **Device file**: `{format:"scratch-sync", version:1, deviceId, deviceName, libraryId, schemaVersion, notes[], tombstones[], tags[], attachments[]}`, gzipped JSON. Each note carries its clocks and `base` (= `content_base`, the content clock last shared).
+- **Clocks** (`hlc.rs`): `<wall ms:13>:<counter:4>:<device>`; string order = time order. Every save stamps changed field groups in `notes.clocks` (`content`, `title`, `status`, `tags`, `style`); deletes stamp tombstones; tag colours stamp `tags.hlc`; sidebar groups stamp `note_groups.hlc` (newest wins, deletes included).
+- **Device file**: `{format:"scratch-sync", version:1, deviceId, deviceName, libraryId, schemaVersion, notes[], tombstones[], tags[], groups[], attachments[]}`, gzipped JSON. Each note carries its clocks and `base` (= `content_base`, the content clock last shared).
 - **Run** (`commands::run_sync`): download changed other-device files → `merge` each (one transaction) → fetch missing attachments (hash-checked) → export own file, upload if the fingerprint changed, then set `content_base = content clock` for what was published → upload attachments the shared place lacks. The DB lock is never held during network I/O.
 - **Merge**: metadata groups LWW by clock. Content uses `decide()` (three-way on `content_base`): Same / TakeRemote / KeepLocal / Conflict. Conflict: newer clock wins on both devices; the other text becomes `conflict-<hash(id,text)>` (same id everywhere, so no duplicates); text replaced locally is first saved as a `before-sync` revision. Tombstones purge, except a note whose clocks are newer than the tombstone is re-identified as `rescued-<hash>`.
 - **Stale-save guard** (`db::save_notes`): the UI sends `baseHlc` (content clock it loaded); if the stored clock differs and the text differs, the incoming text is saved as a conflict copy and the stored text kept.

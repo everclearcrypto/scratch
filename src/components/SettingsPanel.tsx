@@ -215,7 +215,15 @@ export function SettingsPanel() {
                   options={[{ id: 'background', label: 'Tinted' }, { id: 'icon', label: 'Icon only' }]}
                 />
               </div>
-              <p className="setting-hint">Right-click a tab or a note in the sidebar to give it a colour.</p>
+              <div className="setting-row">
+                <span>Groups</span>
+                <Seg
+                  value={s.groupColorStyle}
+                  onChange={(groupColorStyle) => set({ groupColorStyle })}
+                  options={[{ id: 'background', label: 'Tinted' }, { id: 'outline', label: 'Outline only' }]}
+                />
+              </div>
+              <p className="setting-hint">Right-click a tab or a note in the sidebar to give it a colour, or to put it in a group. Right-click a group's title to change its colour.</p>
             </>
           )}
 

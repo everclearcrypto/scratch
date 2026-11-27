@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import type { JSONContent } from '@tiptap/react';
-import type { Note, NoteDraft, NoteFormat, NoteStatus, TabColor } from '../types';
+import { TAB_COLORS, type Note, type NoteDraft, type NoteFormat, type NoteGroup, type NoteStatus, type TabColor } from '../types';
 import { displayTitle, isEffectivelyEmpty, newId } from '../lib/notes';
+import { applyDrop, arrange, dividerKey, groupKey, groupOf, isGroupKey, membersByGroup, type Divider } from '../lib/arrange';
 import { useSettings } from './settings';
 
 // Workspace + notes. Persistence (persist/autosave.ts) watches this store and
@@ -13,6 +14,11 @@ export interface Workspace {
   closedStack: string[];
   sidebarWidth: number;
   alwaysOnTop: boolean;
+  /** Sidebar order of groups, dividers and loose notes (lib/arrange.ts). Per PC. */
+  layout: string[];
+  dividers: Record<string, Divider>;
+  /** Folded groups (ids). Per PC. */
+  collapsed: string[];
 }
 
 export interface AppState extends Workspace {
@@ -21,6 +27,8 @@ export interface AppState extends Workspace {
   renaming: { id: string; where: 'tab' | 'sidebar' } | null;
   toast: Toast | null;
   tagColors: Record<string, TabColor | null>;
+  /** Sidebar groups (synced). Membership is each note's groupId. */
+  groups: Record<string, NoteGroup>;
   /** After opening from search: scroll to and select this text. */
   reveal: { id: string; term: string } | null;
 
@@ -63,6 +71,24 @@ export interface AppState extends Workspace {
   insertNote: (note: Note, activate: boolean) => void;
   renameTagLocal: (from: string, to: string) => void;
   deleteTagLocal: (name: string) => void;
+
+  setGroups: (groups: NoteGroup[]) => void;
+  /** New group holding these notes (placed where the first one is). Returns its id. */
+  createGroup: (name: string, noteIds: string[]) => string;
+  /** Move notes into a group, or out of any (null). */
+  moveToGroup: (ids: string[], groupId: string | null) => void;
+  renameGroup: (id: string, name: string) => void;
+  setGroupColor: (id: string, color: TabColor | null) => void;
+  toggleCollapsed: (id: string, collapsed?: boolean) => void;
+  /** Remove the group; its notes stay where they are, loose. */
+  ungroup: (id: string) => void;
+  newNoteInGroup: (groupId: string) => void;
+  /** Divider after this item (note id or layout key), or at the end. */
+  addDivider: (after: string | null) => string;
+  setDividerLabel: (id: string, label: string) => void;
+  removeDivider: (id: string) => void;
+  /** Drag and drop in the sidebar / tab bar (see applyDrop). */
+  drop: (flat: string[], dragged: string, over: string) => void;
 }
 
 export interface Toast {
@@ -104,6 +130,8 @@ export function contentToNote(format: NoteFormat, content: string): Pick<Note, '
 
 let toastSeq = 0;
 
+const GROUP_COLORS: TabColor[] = ['teal', 'pink', 'orange', 'green', 'violet', 'yellow', 'blue', 'red'];
+
 /** Trim, drop empties and case-insensitive duplicates, keep order. */
 export function cleanTags(tags: string[]): string[] {
   const seen = new Set<string>();
@@ -144,6 +172,10 @@ export const useStore = create<AppState>((set, get) => ({
   renaming: null,
   toast: null,
   tagColors: {},
+  groups: {},
+  layout: [],
+  dividers: {},
+  collapsed: [],
   reveal: null,
 
   load: (notes, ws) =>
@@ -158,6 +190,9 @@ export const useStore = create<AppState>((set, get) => ({
         closedStack: (ws.closedStack ?? []).filter((id) => map[id] && !openIds.includes(id)),
         sidebarWidth: ws.sidebarWidth ?? 260,
         alwaysOnTop: ws.alwaysOnTop ?? false,
+        layout: Array.isArray(ws.layout) ? ws.layout.filter((k) => typeof k === 'string') : [],
+        dividers: ws.dividers && typeof ws.dividers === 'object' ? ws.dividers : {},
+        collapsed: Array.isArray(ws.collapsed) ? ws.collapsed : [],
       };
     }),
 
@@ -444,4 +479,132 @@ export const useStore = create<AppState>((set, get) => ({
       delete tagColors[name];
       return { notes, tagColors };
     }),
+
+  setGroups: (list) => set({ groups: Object.fromEntries(list.map((g) => [g.id, g])) }),
+
+  createGroup: (name, noteIds) => {
+    const s = get();
+    const id = newId();
+    // Next colour nobody uses yet, like browser tab groups. Colours that stand
+    // apart from the blue/violet accent come first.
+    const used = new Set(Object.values(s.groups).map((g) => g.color));
+    const order = GROUP_COLORS.filter((c) => TAB_COLORS.includes(c));
+    const color = order.find((c) => !used.has(c)) ?? order[Object.keys(s.groups).length % order.length];
+    const groups = { ...s.groups, [id]: { id, name: name.trim() || 'Group', color } };
+    const ids = noteIds.filter((x) => s.notes[x]);
+    const notes = { ...s.notes };
+    ids.forEach((x) => (notes[x] = { ...notes[x], groupId: id, pinned: false }));
+    // The group takes the first note's place; its notes gather there.
+    const first = ids.find((x) => s.openIds.includes(x));
+    let layout = s.layout;
+    let openIds = s.openIds;
+    if (first) {
+      const from = groupOf(s.notes[first], s.groups);
+      const firstKey = from ? groupKey(from) : first;
+      const at = s.layout.indexOf(firstKey);
+      layout = [...s.layout];
+      layout.splice(at < 0 ? layout.length : isGroupKey(firstKey) ? at + 1 : at, 0, groupKey(id));
+      const rest = s.openIds.filter((x) => !ids.includes(x));
+      const pos = s.openIds.filter((x) => !ids.includes(x) || x === first).indexOf(first);
+      openIds = [...rest.slice(0, pos), ...ids.filter((x) => s.openIds.includes(x)), ...rest.slice(pos)];
+    }
+    set({ groups, notes, layout, openIds });
+    return id;
+  },
+
+  moveToGroup: (ids, groupId) =>
+    set((s) => {
+      if (groupId && !s.groups[groupId]) return s;
+      const notes = { ...s.notes };
+      const moving = ids.filter((x) => notes[x]);
+      if (!moving.length) return s;
+      const leaving = moving.map((x) => groupOf(notes[x], s.groups));
+      moving.forEach((x) => (notes[x] = { ...notes[x], groupId, ...(groupId ? { pinned: false } : {}) }));
+      // Tab order decides where they land: at the end of the new group, or
+      // just after the group they left.
+      const rest = s.openIds.filter((x) => !moving.includes(x));
+      const open = moving.filter((x) => s.openIds.includes(x));
+      const members = membersByGroup(s);
+      const anchorGroup = groupId ?? leaving.find(Boolean) ?? null;
+      const last = anchorGroup ? (members.get(anchorGroup) ?? []).filter((x) => !moving.includes(x)).pop() : undefined;
+      let at = last ? rest.indexOf(last) + 1 : rest.length;
+      if (!last && anchorGroup && !groupId) at = Math.max(0, s.openIds.indexOf(open[0]));
+      const openIds = [...rest.slice(0, at), ...open, ...rest.slice(at)];
+      return { notes, openIds };
+    }),
+
+  renameGroup: (id, name) =>
+    set((s) => (s.groups[id] ? { groups: { ...s.groups, [id]: { ...s.groups[id], name: name.trim() || s.groups[id].name } } } : s)),
+  setGroupColor: (id, color) => set((s) => (s.groups[id] ? { groups: { ...s.groups, [id]: { ...s.groups[id], color } } } : s)),
+  toggleCollapsed: (id, collapsed) =>
+    set((s) => {
+      const now = s.collapsed.includes(id);
+      const want = collapsed ?? !now;
+      if (want === now) return s;
+      return { collapsed: want ? [...s.collapsed, id] : s.collapsed.filter((x) => x !== id) };
+    }),
+  ungroup: (id) =>
+    set((s) => {
+      if (!s.groups[id]) return s;
+      const notes = { ...s.notes };
+      for (const n of Object.values(s.notes)) if (n.groupId === id) notes[n.id] = { ...n, groupId: null };
+      const groups = { ...s.groups };
+      delete groups[id];
+      // Its notes take the group's place, in the same order.
+      const members = membersByGroup(s).get(id) ?? [];
+      const at = s.layout.indexOf(groupKey(id));
+      const layout = s.layout.filter((k) => k !== groupKey(id));
+      if (at >= 0) layout.splice(at, 0, ...members);
+      return { notes, groups, layout, collapsed: s.collapsed.filter((x) => x !== id) };
+    }),
+  newNoteInGroup: (groupId) => {
+    const id = get().newNote();
+    get().moveToGroup([id], groupId);
+    get().toggleCollapsed(groupId, false);
+  },
+  addDivider: (after) => {
+    const id = newId();
+    set((s) => {
+      const layout = [...s.layout];
+      let key = after;
+      if (key && s.notes[key]) {
+        const g = groupOf(s.notes[key], s.groups);
+        if (g) key = groupKey(g);
+      }
+      const at = key ? layout.indexOf(key) : -1;
+      layout.splice(at < 0 ? layout.length : at + 1, 0, dividerKey(id));
+      return { dividers: { ...s.dividers, [id]: { label: '' } }, layout };
+    });
+    return id;
+  },
+  setDividerLabel: (id, label) =>
+    set((s) => (s.dividers[id] ? { dividers: { ...s.dividers, [id]: { label: label.trim() } } } : s)),
+  removeDivider: (id) =>
+    set((s) => {
+      const dividers = { ...s.dividers };
+      delete dividers[id];
+      return { dividers, layout: s.layout.filter((k) => k !== dividerKey(id)) };
+    }),
+  drop: (flat, dragged, over) => {
+    const s = get();
+    const r = applyDrop(s, flat, dragged, over);
+    if (!r) return;
+    const notes = r.regroup ? { ...s.notes, [r.regroup.id]: { ...s.notes[r.regroup.id], groupId: r.regroup.groupId } } : s.notes;
+    set({ openIds: r.openIds, layout: r.layout, notes });
+  },
 }));
+
+// Keep the sidebar layout and tab order consistent after every change, from
+// any source (actions, sync, boot). See lib/arrange.ts.
+useStore.subscribe((s, prev) => {
+  if (s.openIds === prev.openIds && s.notes === prev.notes && s.groups === prev.groups && s.layout === prev.layout && s.dividers === prev.dividers) return;
+  const fixed = arrange(s);
+  if (fixed.openIds !== s.openIds || fixed.layout !== s.layout) useStore.setState(fixed);
+});
+
+// Showing a note that's folded away unfolds its group.
+useStore.subscribe((s, prev) => {
+  if (s.activeId === prev.activeId || !s.activeId) return;
+  const g = groupOf(s.notes[s.activeId], s.groups);
+  if (g && s.collapsed.includes(g)) s.toggleCollapsed(g, false);
+});

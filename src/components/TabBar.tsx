@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -14,10 +14,41 @@ import { NoteActions } from './NoteActions';
 import { useSettings } from '../state/settings';
 import { RenameInput } from './RenameInput';
 import { useUi } from './uiStore';
+import { useOpenBlocks } from './OpenList';
+import { groupMenu, renameGroupPrompt } from './groupMenu';
 
 const horizontalOnly: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
-function Tab({ id }: { id: string }) {
+/** Chrome-style group label in front of a group's tabs. Click folds the group. */
+function GroupChip({ id, count }: { id: string; count: number }) {
+  const group = useStore((s) => s.groups[id]);
+  const folded = useStore((s) => s.collapsed.includes(id));
+  const showMenu = useMenu((s) => s.show);
+  if (!group) return null;
+  return (
+    <button
+      className={`tab-group-chip${group.color ? ' colored' : ''}${folded ? ' folded' : ''}`}
+      style={(group.color ? { ['--gc']: `var(--tab-${group.color})` } : {}) as React.CSSProperties}
+      title={`${group.name} (${count}) · click to ${folded ? 'show' : 'hide'} its tabs, right-click for options`}
+      aria-expanded={!folded}
+      onClick={() => useStore.getState().toggleCollapsed(id)}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        renameGroupPrompt(id);
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        showMenu(e.clientX, e.clientY, groupMenu(id));
+      }}
+    >
+      <span className="tgc-name">{group.name}</span>
+      {folded && <span className="tgc-count">{count}</span>}
+    </button>
+  );
+}
+
+function Tab({ id, group }: { id: string; group?: string | null }) {
+  const groupColor = useStore((s) => (group ? s.groups[group]?.color : null));
   const note = useStore((s) => s.notes[id]);
   const active = useStore((s) => s.activeId === id);
   const renaming = useStore((s) => s.renaming?.id === id && s.renaming.where === 'tab');
@@ -37,6 +68,7 @@ function Tab({ id }: { id: string }) {
     transition,
   };
   if (note.color) style['--tc'] = `var(--tab-${note.color})`;
+  if (groupColor) style['--gc'] = `var(--tab-${groupColor})`;
 
   return (
     <div
@@ -44,7 +76,7 @@ function Tab({ id }: { id: string }) {
         setNodeRef(el);
         ref.current = el;
       }}
-      className={`tab${active ? ' active' : ''}${isDragging ? ' dragging' : ''}${note.pinned ? ' pinned' : ''}${note.color ? ' colored' : ''}`}
+      className={`tab${active ? ' active' : ''}${isDragging ? ' dragging' : ''}${note.pinned ? ' pinned' : ''}${note.color ? ' colored' : ''}${group ? ' grouped' : ''}`}
       style={style}
       title={title}
       {...attributes}
@@ -114,8 +146,14 @@ export function NewNoteButton({ compact }: { compact?: boolean }) {
 
 export function TabBar() {
   const openIds = useStore((s) => s.openIds);
-  const reorder = useStore((s) => s.reorder);
+  const activeId = useStore((s) => s.activeId);
   const newNote = useStore((s) => s.newNote);
+  const { pinned, blocks } = useOpenBlocks();
+  // Folded groups show just their label (plus the open tab, if it's in one).
+  const visible = useMemo(
+    () => [...pinned, ...blocks.flatMap((b) => (b.kind === 'group' ? (b.members.length ? b.members : b.all.filter((x) => x === activeId)) : b.kind === 'note' ? [b.id] : []))],
+    [pinned, blocks, activeId],
+  );
   const scroller = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   // Arrows appear when the tabs don't fit, like Notepad++.
@@ -143,7 +181,7 @@ export function TabBar() {
   const overflow = edges.left || edges.right;
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) reorder(String(active.id), String(over.id));
+    if (over && active.id !== over.id) useStore.getState().drop(visible, String(active.id), String(over.id));
   };
 
   return (
@@ -170,10 +208,25 @@ export function TabBar() {
         }}
       >
         <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[horizontalOnly]} onDragEnd={onDragEnd}>
-          <SortableContext items={openIds} strategy={horizontalListSortingStrategy}>
-            {openIds.map((id) => (
+          <SortableContext items={visible} strategy={horizontalListSortingStrategy}>
+            {pinned.map((id) => (
               <Tab key={id} id={id} />
             ))}
+            {blocks.map((b, i) =>
+              b.kind === 'note' ? (
+                <Tab key={b.id} id={b.id} />
+              ) : b.kind === 'divider' ? (
+                // Dividers: a little gap between tabs (only between two things).
+                i > 0 && i < blocks.length - 1 ? <span key={`d:${b.id}`} className="tab-divider" aria-hidden /> : null
+              ) : (
+                <Fragment key={`g:${b.id}`}>
+                  <GroupChip id={b.id} count={b.open} />
+                  {(b.members.length ? b.members : b.all.filter((x) => x === activeId)).map((id) => (
+                    <Tab key={id} id={id} group={b.id} />
+                  ))}
+                </Fragment>
+              ),
+            )}
           </SortableContext>
         </DndContext>
       </div>

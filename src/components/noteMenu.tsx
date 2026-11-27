@@ -6,6 +6,8 @@ import type { MenuItem } from './ContextMenu';
 import { useUi } from './uiStore';
 import { useSettings } from '../state/settings';
 import { showsLineNumbers } from '../lib/notes';
+import { addDividerAfter, groupSubmenu } from './groupMenu';
+import { SeparatorHorizontal } from 'lucide-react';
 
 const I = 15;
 
@@ -39,6 +41,8 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
       onSelect: () => s.togglePin(id),
     },
     { kind: 'colors', value: n.color, onPick: (c) => s.setColor(id, c) },
+    groupSubmenu(id),
+    ...(where === 'sidebar' ? [{ label: 'Add divider below', icon: <SeparatorHorizontal size={I} />, onSelect: () => addDividerAfter(id) }] : []),
     {
       label: ui.splitId === id ? 'Close split view' : 'Open in split view',
       icon: <Columns2 size={I} />,

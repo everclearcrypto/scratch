@@ -1,72 +1,16 @@
 import { useMemo, useRef } from 'react';
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Layers, Library, Pencil, Pin, Plus, Search, Tag, Trash2, HardDrive } from 'lucide-react';
+import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Layers, Library, Pencil, Plus, Search, Tag, Trash2, HardDrive } from 'lucide-react';
 import { createLibrary, renameLibrary, switchLibrary, useLibraries } from '../state/libraries';
 import { useSync } from '../persist/sync';
 import { deleteCollection, renameCollection, useCollections } from '../state/collections';
 import { describeFilter, filterNotes } from '../lib/collections';
 import { openDaily } from '../lib/daily';
 import { useStore } from '../state/store';
-import { displayTitle } from '../lib/notes';
 import { useMenu } from './ContextMenu';
-import { noteMenu } from './noteMenu';
-import { NoteIcon } from './NoteIcon';
-import { RenameInput } from './RenameInput';
 import { NewNoteButton } from './TabBar';
-import { NoteActions } from './NoteActions';
+import { OpenList } from './OpenList';
 import { useSettings } from '../state/settings';
 import { useUi, type BrowserView } from './uiStore';
-
-const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-
-function Row({ id }: { id: string }) {
-  const note = useStore((s) => s.notes[id]);
-  const active = useStore((s) => s.activeId === id);
-  const renaming = useStore((s) => s.renaming?.id === id && s.renaming.where === 'sidebar');
-  const { activate, close, setRenaming } = useStore.getState();
-  const showMenu = useMenu((s) => s.show);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  if (!note) return null;
-  const open = () => {
-    activate(id);
-    useUi.getState().setView(null);
-  };
-  const title = displayTitle(note);
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`row${active ? ' active' : ''}${isDragging ? ' dragging' : ''}${note.color ? ' colored' : ''}`}
-      style={{ transform: CSS.Translate.toString(transform), transition, ...(note.color ? { ['--tc']: `var(--tab-${note.color})` } : {}) } as React.CSSProperties}
-      title={title}
-      {...attributes}
-      {...listeners}
-      onMouseDown={(e) => e.button === 0 && open()}
-      onAuxClick={(e) => {
-        if (e.button === 1) {
-          e.preventDefault();
-          close(id);
-        }
-      }}
-      onDoubleClick={() => setRenaming({ id, where: 'sidebar' })}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        showMenu(e.clientX, e.clientY, noteMenu(id, 'sidebar'));
-      }}
-    >
-      <NoteIcon note={note} />
-      {renaming ? (
-        <RenameInput id={id} className="row-rename" />
-      ) : (
-        <span className={`row-title${note.title === null && !note.plain.trim() ? ' untitled' : ''}`}>{title}</span>
-      )}
-      {note.pinned && <Pin size={11} className="row-pin" />}
-      <NoteActions id={id} title={title} pinned={false} kind="row" />
-    </div>
-  );
-}
 
 const NAV: { view: BrowserView; icon: typeof Inbox; label: string; hint: string }[] = [
   { view: 'inbox', icon: Inbox, label: 'Inbox', hint: 'Closed scratchpads you never saved' },
@@ -199,7 +143,7 @@ function LibraryChip() {
 export function Sidebar() {
   const openIds = useStore((s) => s.openIds);
   const width = useStore((s) => s.sidebarWidth);
-  const { reorder, setSidebarWidth, newNote } = useStore.getState();
+  const { setSidebarWidth } = useStore.getState();
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
   const counts = useCounts();
@@ -207,12 +151,7 @@ export function Sidebar() {
   const showInbox = useSettings((s) => s.showInbox);
   const showRecent = useSettings((s) => s.showRecent);
   const showCounts = useSettings((s) => s.showCounts);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const dragStart = useRef<{ x: number; w: number } | null>(null);
-
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) reorder(String(active.id), String(over.id));
-  };
 
   return (
     <aside className={`sidebar${showCounts ? "" : " no-counts"}`} style={{ width }}>
@@ -223,24 +162,7 @@ export function Sidebar() {
           <span className="grow" />
           <NewNoteButton compact />
         </div>
-        <div
-          className="side-list"
-          title=""
-          onDoubleClick={(e) => {
-            // Double-click the empty space under the list for a new note.
-            const t = e.target as HTMLElement;
-            if (t === e.currentTarget || t.classList.contains('side-empty')) newNote();
-          }}
-        >
-          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={onDragEnd}>
-            <SortableContext items={openIds} strategy={verticalListSortingStrategy}>
-              {openIds.map((id) => (
-                <Row key={id} id={id} />
-              ))}
-            </SortableContext>
-          </DndContext>
-          {openIds.length === 0 && <div className="side-empty">No open notes · double-click for a new one</div>}
-        </div>
+        <OpenList />
       </div>
 
       <div className="side-section">

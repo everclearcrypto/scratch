@@ -61,6 +61,9 @@ pub struct SyncNote {
     /// Per-note line numbers (style group). Older versions leave it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line_numbers: Option<bool>,
+    /// Sidebar group (style group). Older versions leave it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub created_at: i64,
@@ -87,6 +90,19 @@ pub struct SyncTag {
     pub hlc: String,
 }
 
+/// A sidebar group's name and colour. Newest wins; `deleted` travels too.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncGroup {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub deleted: bool,
+    pub hlc: String,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceFile {
@@ -100,6 +116,8 @@ pub struct DeviceFile {
     pub notes: Vec<SyncNote>,
     pub tombstones: Vec<SyncTombstone>,
     pub tags: Vec<SyncTag>,
+    #[serde(default)]
+    pub groups: Vec<SyncGroup>,
     pub attachments: Vec<String>,
 }
 
@@ -123,7 +141,7 @@ pub fn export(conn: &Connection, lib_dir: &Path, library_id: &str, now: i64) -> 
     let notes = conn
         .prepare(
             "SELECT id, clocks, content_base, title, untitled_number, format, content, plain_text, syntax, has_images,
-                    status, prev_status, trashed_at, pinned, color, created_at, updated_at, conflict_of, conflict_device, line_numbers
+                    status, prev_status, trashed_at, pinned, color, created_at, updated_at, conflict_of, conflict_device, line_numbers, group_id
              FROM notes ORDER BY id",
         )?
         .query_map([], |r| {
@@ -149,6 +167,7 @@ pub fn export(conn: &Connection, lib_dir: &Path, library_id: &str, now: i64) -> 
                 conflict_of: r.get(17)?,
                 conflict_device: r.get(18)?,
                 line_numbers: r.get(19)?,
+                group_id: r.get(20)?,
             })
         })?
         .map(|r| {
@@ -166,6 +185,10 @@ pub fn export(conn: &Connection, lib_dir: &Path, library_id: &str, now: i64) -> 
         .prepare("SELECT name, color, hlc FROM tags WHERE hlc != '' ORDER BY name")?
         .query_map([], |r| Ok(SyncTag { name: r.get(0)?, color: r.get(1)?, hlc: r.get(2)? }))?
         .collect::<Result<Vec<_>, _>>()?;
+    let groups = conn
+        .prepare("SELECT id, name, color, deleted, hlc FROM note_groups WHERE hlc != '' ORDER BY id")?
+        .query_map([], |r| Ok(SyncGroup { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, deleted: r.get::<_, i64>(3)? != 0, hlc: r.get(4)? }))?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(DeviceFile {
         format: FORMAT.into(),
         version: VERSION,
@@ -177,6 +200,7 @@ pub fn export(conn: &Connection, lib_dir: &Path, library_id: &str, now: i64) -> 
         notes,
         tombstones,
         tags: tag_rows,
+        groups,
         attachments: local_attachments(lib_dir),
     })
 }
@@ -284,6 +308,8 @@ pub struct MergeReport {
     pub deleted: Vec<String>,
     /// Conflict copies created.
     pub conflicts: Vec<String>,
+    /// Sidebar groups were added, renamed, recoloured or removed.
+    pub groups_changed: bool,
 }
 
 fn max_clock(c: &BTreeMap<String, String>) -> String {
@@ -309,8 +335,8 @@ fn insert_remote(tx: &Transaction<'_>, r: &SyncNote, id: &str, clocks: &BTreeMap
     tx.execute(
         "INSERT INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned, color, created_at,
                             updated_at, opened_at, trashed_at, prev_status, has_images, syntax, clocks, content_base,
-                            conflict_of, conflict_device, line_numbers, rev)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 1)",
+                            conflict_of, conflict_device, line_numbers, group_id, rev)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, 1)",
         params![
             id,
             r.title,
@@ -332,7 +358,8 @@ fn insert_remote(tx: &Transaction<'_>, r: &SyncNote, id: &str, clocks: &BTreeMap
             base,
             r.conflict_of,
             r.conflict_device,
-            r.line_numbers
+            r.line_numbers,
+            r.group_id
         ],
     )?;
     db::set_note_tags(tx, id, &r.tags, now)?;
@@ -429,11 +456,12 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
             tags_changed = true;
             changed = true;
         }
-        let (mut pinned, mut color, mut line_numbers) = (l.pinned, l.color.clone(), l.line_numbers);
+        let (mut pinned, mut color, mut line_numbers, mut group_id) = (l.pinned, l.color.clone(), l.line_numbers, l.group_id.clone());
         if newer("style") {
             pinned = r.pinned;
             color = r.color.clone();
             line_numbers = r.line_numbers;
+            group_id = r.group_id.clone();
             clocks.insert("style".into(), r.clocks["style"].clone());
             changed = true;
         }
@@ -496,7 +524,7 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
                 "UPDATE notes SET title = ?2, untitled_number = ?3, status = ?4, prev_status = ?5, trashed_at = ?6,
                         pinned = ?7, color = ?8, content = ?9, plain_text = ?10, format = ?11, syntax = ?12,
                         has_images = ?13, clocks = ?14, content_base = ?15,
-                        updated_at = MAX(updated_at, ?16), line_numbers = ?17, rev = rev + 1
+                        updated_at = MAX(updated_at, ?16), line_numbers = ?17, group_id = ?18, rev = rev + 1
                  WHERE id = ?1",
                 params![
                     r.id,
@@ -515,7 +543,8 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
                     serde_json::to_string(&clocks).unwrap(),
                     base,
                     if changed { r.updated_at } else { 0 },
-                    line_numbers
+                    line_numbers,
+                    group_id
                 ],
             )?;
         }
@@ -543,6 +572,21 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
                 )?;
             }
         }
+    }
+
+    // Sidebar groups: newest wins (including deletes).
+    for g in &remote.groups {
+        hlc::observe(&tx, &g.hlc)?;
+        let local: Option<String> = tx.query_row("SELECT hlc FROM note_groups WHERE id = ?1", [&g.id], |r| r.get(0)).optional()?;
+        if local.as_ref().is_some_and(|h| *h >= g.hlc) {
+            continue;
+        }
+        tx.execute(
+            "INSERT INTO note_groups (id, name, color, created_at, deleted, hlc) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color, deleted = excluded.deleted, hlc = excluded.hlc",
+            params![g.id, g.name, g.color, now, g.deleted as i64, g.hlc],
+        )?;
+        rep.groups_changed = true;
     }
 
     tx.commit()?;

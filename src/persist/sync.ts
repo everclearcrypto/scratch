@@ -61,6 +61,7 @@ export async function syncNow(manual = false): Promise<SyncReport | null> {
   try {
     await flushAll();
     const report = await backend.syncNow();
+    if (report.groupsChanged) useStore.getState().setGroups(await backend.listGroups());
     await applyChanges([...report.changed, ...report.conflicts], report.deleted);
     useSync.setState({ state: 'idle', lastReport: report });
     if (report.conflicts.length) {

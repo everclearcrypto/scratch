@@ -84,7 +84,7 @@ export function PromptDialog() {
         onSubmit={(e) => {
           e.preventDefault();
           const v = String(new FormData(e.currentTarget).get('value') ?? '').trim();
-          if (!v) return;
+          if (!v && !req.allowEmpty) return;
           close();
           req.onSubmit(v);
         }}
@@ -95,7 +95,7 @@ export function PromptDialog() {
         <div className="form">
           <label>
             <span>{req.label}</span>
-            <input name="value" autoFocus defaultValue={req.initial ?? ''} />
+            <input name="value" autoFocus onFocus={(e) => e.currentTarget.select()} defaultValue={req.initial ?? ''} />
           </label>
         </div>
         <div className="modal-actions">
