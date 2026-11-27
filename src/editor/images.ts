@@ -130,12 +130,23 @@ export async function copyImage(src: string) {
  * note is shown (and are blocked by the app's security policy). Turn them into
  * links instead; copying the image itself still pastes the real picture.
  */
+let pendingRemote: string[] = [];
+
+/** Web image URLs turned into links by the last paste (then cleared). */
+export function takeRemoteImages(): string[] {
+  const out = pendingRemote;
+  pendingRemote = [];
+  return out;
+}
+
 export function stripRemoteImages(html: string): string {
+  pendingRemote = [];
   if (!/<img/i.test(html)) return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src') ?? '';
     if (/^https?:/i.test(src) && !src.startsWith(BASE)) {
+      if (!pendingRemote.includes(src)) pendingRemote.push(src);
       const a = doc.createElement('a');
       a.href = src;
       a.textContent = img.alt ? `[image: ${img.alt}]` : '[image]';
@@ -145,4 +156,68 @@ export function stripRemoteImages(html: string): string {
     }
   });
   return doc.body.innerHTML;
+}
+
+/**
+ * Replace "[image]" links that point at `url` with the downloaded image.
+ * Only runs when the user asks (the toast after a paste).
+ */
+export async function downloadRemoteImages(view: EditorView, urls: string[]): Promise<{ ok: number; failed: string[] }> {
+  let ok = 0;
+  const failed: string[] = [];
+  for (const url of urls) {
+    try {
+      const name = await backend.fetchImage(url);
+      if (view.isDestroyed) break;
+      // Find every link-marked text run for this URL and swap it for the image.
+      const ranges: { from: number; to: number }[] = [];
+      view.state.doc.descendants((node, pos) => {
+        if (!node.isText) return;
+        const link = node.marks.find((m) => m.type.name === 'link' && m.attrs.href === url);
+        if (link && /^\[image/.test(node.text ?? '')) ranges.push({ from: pos, to: pos + node.nodeSize });
+      });
+      if (!ranges.length) continue;
+      const tr = view.state.tr;
+      for (const r of ranges.reverse()) tr.replaceWith(r.from, r.to, view.state.schema.nodes.image.create({ src: `att:${name}`, alt: 'image' }));
+      view.dispatch(tr);
+      ok++;
+    } catch (e) {
+      failed.push(`${url}: ${String(e)}`);
+    }
+  }
+  return { ok, failed };
+}
+
+/**
+ * After a copy/cut that included images, rewrite the clipboard so the images
+ * travel as real pictures (data URLs) instead of app-internal addresses.
+ * A single copied image is also offered as PNG for apps that only take pictures.
+ */
+export async function rewriteCopiedImages(view: EditorView, slice: import('@tiptap/pm/model').Slice) {
+  const { dom, text } = view.serializeForClipboard(slice);
+  const imgs = [...dom.querySelectorAll('img')];
+  let onlyImage: Blob | null = null;
+  for (const img of imgs) {
+    const src = img.getAttribute('src') ?? '';
+    if (!src.startsWith(BASE)) continue;
+    const blob = await (await fetch(src)).blob();
+    img.setAttribute('src', await readAsDataUrl(blob));
+    if (imgs.length === 1 && slice.content.childCount === 1 && slice.content.firstChild?.type.name === 'image') onlyImage = blob;
+  }
+  const items: Record<string, Blob> = {
+    'text/html': new Blob([dom.innerHTML], { type: 'text/html' }),
+    'text/plain': new Blob([text], { type: 'text/plain' }),
+  };
+  if (onlyImage) {
+    if (onlyImage.type !== 'image/png') {
+      const bmp = await createImageBitmap(onlyImage);
+      const c = document.createElement('canvas');
+      c.width = bmp.width;
+      c.height = bmp.height;
+      c.getContext('2d')!.drawImage(bmp, 0, 0);
+      onlyImage = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode'))), 'image/png'));
+    }
+    items['image/png'] = onlyImage;
+  }
+  await navigator.clipboard.write([new ClipboardItem(items)]);
 }

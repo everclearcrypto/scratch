@@ -79,6 +79,25 @@ Schema 3 adds `notes.syntax` (plain-text syntax mode: `markdown`, `json`, `javas
 
 Everything for one library lives under `libraries/<name>/`. Work/personal separation and sync will be built on this folder boundary, not on tags.
 
+## Backups (`backup.rs`, `datacmd.rs`)
+
+`scratch-<kind>-<YYYYMMDD-HHMMSS>.zip` in `<data>\backups\` (or a chosen folder); kind is `manual`, `auto` or `before-restore`.
+
+| Entry | Content |
+|---|---|
+| `manifest.json` | `format: "scratch-backup"`, `formatVersion`, `schemaVersion`, `appVersion`, `createdAt`, counts, and `files: { path: sha256 }` |
+| `notes.db` | `VACUUM INTO` snapshot (consistent, includes WAL) |
+| `attachments/<file>` | every valid attachment |
+| `settings.json` | preferences (kept in the zip; not applied on restore) |
+
+- The snapshot is taken under the database lock; zipping happens without it, so saving continues during a backup. Written to `.partial`, renamed, then re-verified.
+- Restore: verify → extract only expected names into `libraries/<lib>.restoring` → open (migrates older schemas) → back up the current library → close the live connection → rename old aside → move restored in → reopen; any failure rolls back.
+- Automatic backups are scheduled by the UI (1 min after start, then hourly) when the interval has passed **and** a note changed since the last backup. Only `scratch-auto-*` files are pruned.
+
+## Export
+
+`Scratch export <date time>/Library|Inbox|Archive/<title>.md|.txt` plus `_attachments/`. Rich notes are Markdown (via the headless editor) with YAML front matter; `att:` links are rewritten to `../_attachments/<file>`. Paths are sanitised in Rust and can't leave the export folder.
+
 ## Saving
 
 1. The editor debounces document changes into the store (250 ms).

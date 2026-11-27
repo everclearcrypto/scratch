@@ -30,6 +30,11 @@ export interface Settings {
   lineNumbers: boolean;
   wrapPlain: boolean;
   tabSize: number;
+  /** Hours between automatic backups; 0 = off. */
+  backupEveryHours: number;
+  backupKeep: number;
+  /** null = <data folder>\\backups */
+  backupDir: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -54,6 +59,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lineNumbers: true,
   wrapPlain: true,
   tabSize: 4,
+  backupEveryHours: 24,
+  backupKeep: 14,
+  backupDir: null,
 };
 
 const LOCAL_KEY = 'scratch.settings';

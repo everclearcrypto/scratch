@@ -12,12 +12,9 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Phase 3 — Editing.** CodeMirror plain-text editor with per-note syntax colouring, find & replace in both editors, rich↔plain conversion (version saved first), copy with formatting / Markdown / plain, table controls, file attachments as cards, image context menu, Ctrl+click links, editor preferences.
 
+- **Phase 4 — Data ownership.** Verified zip backups (manual, automatic with retention, safety backup before restore), restore with rollback, export of all notes as Markdown/text folders, unused-attachment cleanup. Phase 3 leftovers done: download pasted web images on request; copy selections with real images.
+
 ## Next
-
-Carried over from phase 3: downloading remote images from pasted web content on request; copying a *selection* with images to other apps (whole-note "Copy with formatting" already embeds them).
-
-### Phase 4 — Data ownership
-Full library backup/restore (zip), automatic backups, human-readable bulk export, attachment orphan cleanup (must keep anything referenced by notes *or* revisions).
 
 ### Phase 5 — Windows integration
 Tray icon and menu, global quick-capture hotkey (Ctrl+Shift+Space), launch at startup, minimise/close to tray, daily scratchpad, timestamp insertion, compact floating note.

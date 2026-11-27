@@ -76,6 +76,33 @@ export interface OpenedFile {
   text: string;
 }
 
+export interface BackupManifest {
+  formatVersion: number;
+  schemaVersion: number;
+  appVersion: string;
+  createdAt: number;
+  library: string;
+  kind: string;
+  notes: number;
+  revisions: number;
+  attachments: number;
+}
+
+export interface BackupFile {
+  path: string;
+  name: string;
+  size: number;
+  modified: number;
+  kind: string;
+}
+
+export interface AttachmentReport {
+  files: number;
+  bytes: number;
+  unused: { name: string; size: number }[];
+  unusedBytes: number;
+}
+
 export interface ExportPayload {
   suggestedName: string;
   defaultExt: 'txt' | 'md' | 'html';
@@ -123,6 +150,18 @@ export const backend = {
   exportNote: (payload: ExportPayload) => invoke<string | null>('export_note', { payload }),
   openTextFiles: () => invoke<OpenedFile[]>('open_text_files'),
   scanNotepadpp: () => invoke<NppTab[] | null>('scan_notepadpp'),
+  createBackup: (dir: string | null, kind: 'auto' | 'manual', keep: number, stamp: string) =>
+    invoke<{ path: string; size: number; manifest: BackupManifest }>('create_backup', { dir, kind, keep, stamp }),
+  listBackups: (dir: string | null) => invoke<BackupFile[]>('list_backups', { dir }),
+  inspectBackup: (path: string) => invoke<BackupManifest>('inspect_backup', { path }),
+  pickBackupFile: () => invoke<string | null>('pick_backup_file'),
+  pickFolder: (title: string) => invoke<string | null>('pick_folder', { title }),
+  restoreBackup: (path: string, stamp: string) => invoke<BackupManifest>('restore_backup', { path, stamp }),
+  writeExport: (root: string, files: { path: string; content: string }[]) => invoke<number>('write_export', { root, files }),
+  exportAttachments: (root: string, folder: string, names: string[]) => invoke<number>('export_attachments', { root, folder, names }),
+  attachmentReport: () => invoke<AttachmentReport>('attachment_report'),
+  deleteUnusedAttachments: () => invoke<AttachmentReport>('delete_unused_attachments'),
+  fetchImage: (url: string) => invoke<string>('fetch_image', { url }),
   dataInfo: () => invoke<{ dataDir: string; libraryDir: string }>('data_info'),
   openDataDir: () => invoke<void>('open_data_dir'),
 };

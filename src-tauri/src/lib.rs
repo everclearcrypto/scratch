@@ -1,4 +1,6 @@
 mod attachments;
+mod backup;
+mod datacmd;
 mod db;
 mod files;
 mod fsutil;
@@ -24,7 +26,7 @@ impl AppState {
     }
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
@@ -184,6 +186,17 @@ pub fn run() {
             search_notes,
             expired_trash,
             open_url,
+            datacmd::create_backup,
+            datacmd::list_backups,
+            datacmd::inspect_backup,
+            datacmd::pick_backup_file,
+            datacmd::pick_folder,
+            datacmd::restore_backup,
+            datacmd::write_export,
+            datacmd::export_attachments,
+            datacmd::attachment_report,
+            datacmd::delete_unused_attachments,
+            datacmd::fetch_image,
             attachments::save_attachment,
             attachments::pick_attachments,
             attachments::open_attachment,

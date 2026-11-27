@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-11-26
+
+Backups and data ownership.
+
+- **Backups** (Settings → Data): one zip with a consistent database snapshot (notes, tags, every saved version), all attachments, settings, and a manifest of SHA-256 checksums. Every backup is re-read and checked after writing.
+- **Automatic backups**: daily by default (off / 6 h / daily / weekly), only when something changed, newest 14 kept (7–60). Manual and safety backups are never pruned. Backup folder can be moved, e.g. to another drive or a synced folder.
+- **Restore** from the recent list or any backup file: shows what's in it, backs up the current library first, swaps safely (rolls back if anything fails), and reloads.
+- **Export all notes as files**: `Library/`, `Inbox/`, `Archive/` folders; rich notes as Markdown with front matter (title, tags, dates), plain notes as text; attachments in `_attachments/` with working relative links. Trash is not exported.
+- **Attachment storage check** and cleanup of files no note, trashed note or saved version uses (files from the last 24 h are never touched).
+- **Web images in pastes**: they still arrive as links, and a *Download them* button fetches them into the note on request (images only, 25 MB limit).
+- **Copying a selection with images** now carries the actual pictures to other apps; a single copied image is also offered as PNG.
+
 ## 0.3.0 — 2026-11-26
 
 Editing. Database schema 3 (adds a per-note syntax mode); the previous file is kept as `notes.pre-v3.bak`.

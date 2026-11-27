@@ -6,6 +6,7 @@ import { isTauri } from '../lib/platform';
 import { backend } from '../persist/backend';
 import { openFiles } from '../lib/actions';
 import { useUi } from './uiStore';
+import { BackupSection, CleanupSection, ExportSection } from './DataSections';
 
 function Thumb({ p }: { p: Palette }) {
   return (
@@ -253,6 +254,9 @@ export function SettingsPanel() {
               <button className="btn wide" onClick={() => void backend.openDataDir()} disabled={!isTauri}>
                 <FolderOpen size={16} /> Show in Explorer
               </button>
+              <BackupSection />
+              <ExportSection />
+              <CleanupSection />
             </>
           )}
         </div>

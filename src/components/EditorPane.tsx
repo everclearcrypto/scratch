@@ -6,7 +6,9 @@ import { useStore } from '../state/store';
 import { useSettings } from '../state/settings';
 import { registerFindTarget, registerFlusher, useEditors } from '../editor/editorRegistry';
 import { richExtensions } from '../editor/extensions';
-import { attachmentFile, copyImage, droppedFiles, insertFiles, stripRemoteImages } from '../editor/images';
+import { attachmentFile, copyImage, downloadRemoteImages, droppedFiles, insertFiles, rewriteCopiedImages, stripRemoteImages, takeRemoteImages } from '../editor/images';
+import type { EditorView } from '@tiptap/pm/view';
+import { isTauri } from '../lib/platform';
 import { richFind } from '../editor/find';
 import { openAttachment, openLink, saveAttachmentAs } from '../lib/actions';
 import { displayTitle } from '../lib/notes';
@@ -32,6 +34,20 @@ function findText(doc: PMNode, query: string): { from: number; to: number } | nu
     }
   });
   return found;
+}
+
+/** Let the normal copy happen, then upgrade the clipboard if images were copied. */
+function carryImages(view: EditorView): boolean {
+  const { from, to, empty } = view.state.selection;
+  if (empty) return false;
+  const slice = view.state.doc.slice(from, to);
+  let hasImage = false;
+  slice.content.descendants((n) => {
+    if (n.type.name === 'image') hasImage = true;
+    return !hasImage;
+  });
+  if (hasImage) window.setTimeout(() => void rewriteCopiedImages(view, slice).catch(() => {}), 0);
+  return false;
 }
 
 export function EditorPane({ noteId, active }: { noteId: string; active: boolean }) {
@@ -72,6 +88,21 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
             void insertFiles(view, files, undefined, onFileError);
             return true;
           }
+          // Web images in pasted HTML arrive as links; offer to download them.
+          const remote = takeRemoteImages();
+          if (remote.length && isTauri) {
+            window.setTimeout(() => {
+              const n = remote.length;
+              showToast(`${n} web image${n === 1 ? '' : 's'} pasted as link${n === 1 ? '' : 's'}`, undefined, {
+                label: `Download ${n === 1 ? 'it' : 'them'}`,
+                run: () =>
+                  void downloadRemoteImages(view, remote).then(({ ok, failed }) => {
+                    if (failed.length) showToast(`${ok} downloaded, ${failed.length} failed: ${failed[0]}`, 'error');
+                    else showToast(`Downloaded ${ok} image${ok === 1 ? '' : 's'} into the note`);
+                  }),
+              });
+            });
+          }
           if (useSettings.getState().pastePlain) {
             const text = event.clipboardData?.getData('text/plain');
             if (text) {
@@ -100,6 +131,8 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
           return false;
         },
         handleDOMEvents: {
+          copy: (view) => carryImages(view),
+          cut: (view) => carryImages(view),
           contextmenu: (view, event) => {
             const img = (event.target as HTMLElement).closest('img');
             if (!img || !view.dom.contains(img)) return false;

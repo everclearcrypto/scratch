@@ -5,6 +5,7 @@ import { useSettings } from '../state/settings';
 import type { Note } from '../types';
 import { backend, type NoteRow } from './backend';
 import { flushAll, startAutosave, useSaveStatus } from './autosave';
+import { startBackups } from './backups';
 
 function rowToNote(r: NoteRow, content: string | undefined): Note {
   const base: Note = {
@@ -61,6 +62,7 @@ export async function boot() {
   useStore.getState().setTagColors(Object.fromEntries(tags.map((t) => [t.name, t.color])));
 
   startAutosave();
+  startBackups();
 
   // Optional Trash retention (Settings → Data). Off unless the user turns it on.
   const days = useSettings.getState().trashRetentionDays;
