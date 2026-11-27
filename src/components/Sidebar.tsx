@@ -205,6 +205,7 @@ export function Sidebar() {
   const showToday = useSettings((s) => s.showToday);
   const showInbox = useSettings((s) => s.showInbox);
   const showRecent = useSettings((s) => s.showRecent);
+  const showCounts = useSettings((s) => s.showCounts);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const dragStart = useRef<{ x: number; w: number } | null>(null);
 
@@ -213,7 +214,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="sidebar" style={{ width }}>
+    <aside className={`sidebar${showCounts ? "" : " no-counts"}`} style={{ width }}>
       <div className="side-section open-section">
         <div className="side-head">
           <span className="side-label">Open</span>
@@ -243,7 +244,7 @@ export function Sidebar() {
 
       <div className="side-section">
         <div className="side-head">
-          <span className="side-label">Library</span>
+          <span className="side-label">Notes</span>
           <span className="grow" />
           <button className="icon-btn small" title="Search all notes (Ctrl+Shift+F)" onClick={() => setView(view === 'search' ? null : 'search')}>
             <Search size={14} />

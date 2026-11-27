@@ -1596,3 +1596,9 @@ code.path {
 .row.dragging .na-quick {
   display: none;
 }
+
+/* Settings → Layout → "Counts in the sidebar" off */
+.sidebar.no-counts .nav-count,
+.sidebar.no-counts .side-count {
+  display: none;
+}

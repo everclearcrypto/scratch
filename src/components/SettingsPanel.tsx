@@ -192,6 +192,12 @@ export function SettingsPanel() {
                 hint="Notes you closed without saving to the Library. Off just hides the list; those notes stay in Recently closed and search"
               />
               <Toggle on={s.showRecent} onChange={(showRecent) => set({ showRecent })} label="Recently closed" hint="Everything you closed, newest first (Ctrl+Shift+T reopens)" />
+              <Toggle
+                on={s.showCounts}
+                onChange={(showCounts) => set({ showCounts })}
+                label="Counts in the sidebar"
+                hint="The numbers beside Open, Library, Trash and so on. Each list still shows its total when you open it"
+              />
               <div className="sheet-label">Tab colours</div>
               <Seg
                 value={s.tabColorStyle}

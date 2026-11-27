@@ -23,6 +23,8 @@ export interface Settings {
   showToday: boolean;
   showInbox: boolean;
   showRecent: boolean;
+  /** Number badges in the sidebar (Open, Library, Trash…). */
+  showCounts: boolean;
   /** Small archive button next to the close button on tabs and sidebar rows. */
   showQuickActions: boolean;
   tabColorStyle: 'background' | 'icon';
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showToday: true,
   showInbox: true,
   showRecent: true,
+  showCounts: true,
   showQuickActions: true,
   tabColorStyle: 'background',
   defaultFormat: 'rich',

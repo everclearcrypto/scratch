@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4 — 2026-11-27
+
+- **Counts in the sidebar** can be turned off (Settings → Layout → Sidebar). The numbers beside Open, Library, Trash and the rest go away; each list still shows its total next to its title when you open it.
+- The sidebar section that holds Library, Tags, Archive and Trash is now called **Notes**, so it no longer reads "Library" twice.
 ## 0.8.3 — 2026-11-27
 
 Tags on the note, and quicker tidying.
