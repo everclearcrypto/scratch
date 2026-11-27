@@ -1,6 +1,6 @@
 [package]
 name = "scratch"
-version = "0.8.4"
+version = "0.9.0"
 description = "Scratch: a fast, local-first scratchpad"
 authors = []
 edition = "2024"
@@ -49,3 +49,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[target."cfg(windows)".dependencies]
+winreg = "0.55"

@@ -16,15 +16,17 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Phase 5 — Windows integration.** Tray icon and menu, global quick-capture window (Ctrl+Shift+Space, configurable), close/minimise to tray, start with Windows (hidden), today's scratchpad, timestamp insertion, new note from / append clipboard.
 
-- **Phase 6 — Sync & libraries.** Per-device sync files with hybrid clocks, per-field-group merge, three-way content merge with deterministic conflict copies, tombstones with rescue of later edits, attachment sync with hash checks, folder and Google Drive providers, stale-save protection, separate libraries with per-library sync (new libraries local-only), conflict UI. Google Drive needs a real-account check (see GOOGLE_DRIVE_SETUP.md).
+- **Phase 6 — Sync & libraries.** Per-device sync files with hybrid clocks, per-field-group merge, three-way content merge with deterministic conflict copies, tombstones with rescue of later edits, attachment sync with hash checks, folder and Google Drive providers, stale-save protection, separate libraries with per-library sync (new libraries local-only), conflict UI. Google Drive confirmed with the owner's account (0.8.1).
 
 - **Phase 7 — Polish.** Command palette, smart collections, nested tags, templates with date placeholders, split view, custom theme colours, performance pass with 2,000 notes (`scripts/perf.mjs`), one-command regression run (`scripts/e2e-all.ps1`).
 
 - **In-app updates (0.8.0).** Signed releases on GitHub (`scripts/release.ps1`), checks on start and every 6 h, update dialog with release notes, save-before-install. Tested with a real install updating itself.
 
+- **Web clipper (0.9.0).** Browser extension for Chromium browsers and Firefox over native messaging; selection, image, link and page clips become background tabs; clips queue safely when Scratch is closed and start it in the tray.
+
 ## Next
 
-- **Owner check-in:** set up Google Drive sync on Odin and Bahamut with a real account (GOOGLE_DRIVE_SETUP.md).
+- **Clipper, later:** simplified-article and screenshot modes, choosing tags or a destination in the popup, a recipe mode (ingredients and steps), Firefox signing so it stays installed.
 - **Mobile companion** (reads/writes the same Google Drive sync files).
 - Proper "copy image" action in the image menu.
 

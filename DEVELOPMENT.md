@@ -48,6 +48,8 @@ Other suites, same pattern: `e2e-library.mjs run|verify`, `e2e-editing.mjs run|v
 
 `e2e-polish.mjs run|verify` covers the palette, collections, templates, split view and custom colours; `e2e-sync.ps1 -Root <dir>` runs two app instances against a shared sync folder.
 
+Web clipper: `scripts/e2e-clipper.ps1 -Root <dir>` sends clips the way a browser does (directly and through `cmd`, with Scratch closed and running; every Scratch starts hidden). `scripts/e2e-clipper-browser.ps1 -Root <dir>` runs the real extension in headless Edge against the release build (it points Edge's native-messaging key at that build for the test and restores it).
+
 **Everything at once:** with `npm run dev` running and the debug exe built (`cargo build` in `src-tauri`), `scripts/e2e-all.ps1 -Root <emptyDir>` runs every suite on fresh data folders. (If the first suite times out right after a frontend edit, Vite was still re-bundling; run it again.)
 
 **Performance:** `node scripts/perf.mjs seed` against an empty `SCRATCH_DATA_DIR` makes 2,000 notes with 50 images; restart, then `node scripts/perf.mjs measure` reports startup, search, list and switching times.

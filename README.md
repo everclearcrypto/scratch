@@ -14,6 +14,7 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
 - Tags on any note from the toolbar's tag button, with suggestions as you type (nest them like `FFXIV/Dyes`); Library, saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
 - Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
+- Web clipper for Brave, Chrome, Edge and Firefox: right-click → **Send to Scratch** on text, images and links; each clip opens as a tab named after the page (setup: Settings → System → Web clipper, details in [browser-extension/README.md](browser-extension/README.md)).
 - Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
 - Backups (automatic, verified), restore, and export of everything as plain files.

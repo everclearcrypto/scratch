@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scratch Web Clipper</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/32.png" alt="" width="22" height="22">
+    <h1>Scratch Web Clipper</h1>
+  </header>
+  <p id="status" class="status checking"><span class="dot"></span><span id="status-text">Checking for Scratch…</span></p>
+  <div class="actions">
+    <button id="send-selection" class="primary">Send selection</button>
+    <button id="send-page">Send page link</button>
+  </div>
+  <p id="result" class="result" hidden></p>
+  <p id="perm" class="hint" hidden>
+    To keep copies of images, allow the clipper to read images on websites.
+    <button id="grant" class="link">Allow</button>
+  </p>
+  <p class="hint">Tip: highlight text or right-click an image, then choose <b>Send to Scratch</b>. Each clip opens as a new tab in Scratch.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 mod attachments;
 mod backup;
+mod clipper;
 mod datacmd;
 mod db;
 mod files;
@@ -164,15 +165,35 @@ fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // Must be first: a second launch focuses the running window instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    // Started by a browser for the web clipper: hand over the clip and exit (no window).
+    if clipper::host_requested() {
+        std::process::exit(clipper::run_host());
+    }
+    // Test runs keep WebView2's browser data with their throwaway library, so they
+    // can run next to an installed, running Scratch (sharing it fails with 0x8007139F).
+    if let Some(dir) = std::env::var_os("SCRATCH_DATA_DIR") {
+        if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
+            // SAFETY: first thing in main, before any other thread exists.
+            unsafe { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", PathBuf::from(dir).join("webview")) };
+        }
+    }
+    let mut builder = tauri::Builder::default();
+    // Must be first: a second launch focuses the running window instead. Test runs
+    // (SCRATCH_DATA_DIR) skip it so they never reach a real, running Scratch.
+    if std::env::var_os("SCRATCH_DATA_DIR").is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // The clipper starts Scratch quietly; if it was already running, stay put.
+            if args.iter().any(|a| a == "--from-clipper") {
+                return;
+            }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
-        }))
+        }));
+    }
+    builder
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 // Visibility is decided at startup (tray / --hidden), not restored.
@@ -205,6 +226,18 @@ pub fn run() {
             let library_dir = libraries::library_dir(&data_dir, &active);
             std::fs::create_dir_all(library_dir.join("attachments"))?;
             let conn = db::open(&library_dir.join("notes.db"))?;
+            // Web clipper: "Scratch is running" marker, browser registration
+            // (installed builds only, never test data), and the queue watcher.
+            static RUNNING: std::sync::OnceLock<Option<std::fs::File>> = std::sync::OnceLock::new();
+            RUNNING.get_or_init(|| clipper::hold_lock(&data_dir));
+            if !cfg!(debug_assertions) && std::env::var_os("SCRATCH_DATA_DIR").is_none() {
+                let result = clipper::register(&data_dir);
+                if let Err(e) = &result {
+                    eprintln!("web clipper registration failed: {e}");
+                }
+                let _ = clipper::REGISTERED.set(result);
+            }
+            clipper::start_watcher(app.handle().clone(), data_dir.clone());
             app.manage(AppState { db: Mutex::new(conn), data_dir, library: std::sync::RwLock::new((active, library_dir)) });
             system::setup_tray(app.handle())?;
             system::ensure_capture(app.handle())?;
@@ -250,6 +283,10 @@ pub fn run() {
             system::quit_app,
             system::prepare_update,
             system::set_tray_daily,
+            clipper::take_clips,
+            clipper::ack_clips,
+            clipper::clipper_info,
+            clipper::open_clipper_folder,
             system::set_capture_shortcut,
             system::read_clipboard,
             datacmd::create_backup,

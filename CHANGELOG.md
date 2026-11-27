@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — 2026-11-27
+
+**Scratch Web Clipper**: send things from your browser to Scratch.
+
+- In Brave, Chrome, Edge or Firefox: highlight text and right-click → **Send to Scratch**; right-click an image → **Save image to Scratch**; right-click a link → **Send link to Scratch**; or right-click the page → **Send page link to Scratch**. **Alt+Shift+S** sends the selection too, and the toolbar button has the same options.
+- Each clip opens as a **new tab named after the page**, without taking you away from what you're doing. Headings, lists, bold, links and images come along. Images are saved into Scratch (not linked), and a line at the bottom links back to the page with the date.
+- Scratch doesn't need to be open: clipping starts it quietly in the tray. If anything gets in the way, clips wait safely and arrive the next time Scratch runs.
+- Setup: Settings → System → **Web clipper** shows the extension's folder and the steps for each browser (it's loaded as an unpacked extension).
 ## 0.8.4 — 2026-11-27
 
 - **Counts in the sidebar** can be turned off (Settings → Layout → Sidebar). The numbers beside Open, Library, Trash and the rest go away; each list still shows its total next to its title when you open it.

@@ -5,6 +5,7 @@ import { useSettings } from '../state/settings';
 import { isTauri } from '../lib/platform';
 import { formatDate, formatTime, type DateFormat, type TimeFormat } from '../lib/time';
 import { registerCaptureShortcut } from '../persist/system';
+import { ClipperSection } from './ClipperSection';
 
 async function autostart() {
   return import('@tauri-apps/plugin-autostart');
@@ -165,6 +166,8 @@ export function SystemSection() {
           ))}
         </select>
       </div>
+
+      <ClipperSection />
 
       <UpdatesSection />
     </>

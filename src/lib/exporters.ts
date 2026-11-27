@@ -84,6 +84,17 @@ export function buildExport(note: Note): ExportPayload {
   }
 }
 
+/** HTML -> rich document (web clips). Parsed inertly; anything the editor
+ *  doesn't support (scripts, styles, forms…) is simply dropped by the schema. */
+export function htmlToDoc(html: string): JSONContent {
+  const ed = headless(html);
+  try {
+    return ed.getJSON();
+  } finally {
+    ed.destroy();
+  }
+}
+
 /** Markdown -> rich document. */
 export function markdownToDoc(md: string): JSONContent {
   const ed = headless(md, 'markdown');

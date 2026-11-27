@@ -11,6 +11,7 @@ import { startSync } from './sync';
 import { loadLibraries } from '../state/libraries';
 import { loadCollections } from '../state/collections';
 import { loadTemplates } from '../state/templates';
+import { startClips } from './clips';
 
 export function rowToNote(r: NoteRow, content: string | undefined): Note {
   const base: Note = {
@@ -85,6 +86,8 @@ export async function boot() {
 
   // Close / tray / quick capture / quit handling (flushes saves before closing).
   await startSystem();
+  // Web clips from the browser extension (persist/clips.ts).
+  await startClips();
   window.addEventListener('blur', () => void flushAll());
 }
 

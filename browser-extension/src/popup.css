@@ -1,0 +1,127 @@
+:root {
+  --bg: #12131f;
+  --card: #1a1b2b;
+  --text: #ecebf5;
+  --muted: #a3a2b8;
+  --border: rgb(255 255 255 / 0.09);
+  --a1: #5b8cff;
+  --a2: #a47dff;
+  --a3: #ff6fb5;
+  --ok: #3ccf91;
+  --bad: #ff7a7a;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f5fb;
+    --card: #ffffff;
+    --text: #1c1d2b;
+    --muted: #5f6075;
+    --border: rgb(20 20 40 / 0.1);
+    --ok: #138a57;
+    --bad: #c23b3b;
+    color-scheme: light;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  width: 300px;
+  margin: 0;
+  padding: 0 14px 14px;
+  font: 13px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 -14px 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(120deg, color-mix(in oklab, var(--a1) 22%, transparent), color-mix(in oklab, var(--a2) 18%, transparent), color-mix(in oklab, var(--a3) 16%, transparent));
+}
+header img {
+  border-radius: 6px;
+}
+h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.status.ok .dot {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+.status.bad .dot {
+  background: var(--bad);
+}
+.status.bad {
+  color: var(--text);
+}
+.actions {
+  display: grid;
+  gap: 8px;
+}
+button {
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--card);
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary {
+  color: white;
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--a1), var(--a2) 55%, var(--a3));
+}
+button.link {
+  height: auto;
+  padding: 0;
+  border: 0;
+  color: var(--a2);
+  background: none;
+  text-decoration: underline;
+}
+.result {
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+.result.ok {
+  color: var(--ok);
+}
+.result.bad {
+  color: var(--bad);
+  font-weight: 500;
+}
+.hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
