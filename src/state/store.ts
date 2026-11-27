@@ -49,6 +49,7 @@ export interface AppState extends Workspace {
 
   saveToLibrary: (id: string, opts: { title: string | null; tags: string[]; close: boolean }) => void;
   setTags: (id: string, tags: string[]) => void;
+  setSyntax: (id: string, syntax: string | null) => void;
   archive: (ids: string[]) => void;
   trash: (ids: string[]) => void;
   restore: (ids: string[]) => void;
@@ -363,6 +364,7 @@ export const useStore = create<AppState>((set, get) => ({
     get().showToast(wasLibrary ? 'Library note updated' : close ? 'Saved to Library and closed' : 'Saved to Library');
   },
   setTags: (id, tags) => patch(id, { tags: cleanTags(tags) }),
+  setSyntax: (id, syntax) => patch(id, { syntax }),
 
   archive: (ids) => {
     const before = snapshotStatus(ids);

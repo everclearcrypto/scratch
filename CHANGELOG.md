@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 — 2026-11-26
+
+Editing. Database schema 3 (adds a per-note syntax mode); the previous file is kept as `notes.pre-v3.bak`.
+
+- **Plain-text notes now use CodeMirror**: line numbers, word wrap, tab indentation, active-line highlight, and optional syntax colouring (Markdown, JSON, JavaScript/TypeScript, Python, CSS, HTML) chosen per note.
+- **Find & Replace** (Ctrl+F / Ctrl+H) in both rich and plain notes: match count, next/previous, match case, whole word, regular expressions with `$1` groups; Replace All is one undo step.
+- **Convert between rich and plain text** (toolbar switch or right-click). Always saves a version first; asks before dropping formatting, and offers to turn Markdown into formatting when going back to rich.
+- **Copy a whole note** with formatting (images included), as Markdown, or as plain text.
+- **Table controls** appear in the toolbar inside a table (rows, columns, header, delete).
+- **File attachments**: paste, drop or attach (paperclip) PDFs, zips, documents and more; shown as cards with Open and Save as… Programs and scripts are never opened from a note.
+- **Images**: right-click to view full size, copy, save as, or remove. Files can now be dropped from Explorer.
+- Ctrl+click opens links (web and email only).
+- Editor settings: Markdown shortcuts, spellcheck, paste as plain text by default, line numbers, word wrap, tab width.
+
 ## 0.2.0 — 2026-11-26
 
 Library, search and version history. Opening this version upgrades the database (schema 2); a copy of the old one is kept as `notes.pre-v2.bak`.

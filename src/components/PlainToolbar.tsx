@@ -1,0 +1,51 @@
+import { FileType2, History, Search, StickyNote } from 'lucide-react';
+import { useStore } from '../state/store';
+import { SYNTAXES } from '../editor/codemirror';
+import { requestConvert } from '../lib/actions';
+import { useUi } from './uiStore';
+
+/** Rich / Plain switch shown at the right of both toolbars. */
+export function NoteTypeSwitch({ id }: { id: string }) {
+  const format = useStore((s) => s.notes[id]?.format);
+  return (
+    <div className="mini-seg type-switch" title="Note type">
+      <button className={format === 'rich' ? 'on' : ''} onClick={() => format !== 'rich' && requestConvert(id, 'rich')}>
+        <StickyNote size={13} /> Rich
+      </button>
+      <button className={format === 'plain' ? 'on' : ''} onClick={() => format !== 'plain' && requestConvert(id, 'plain')}>
+        <FileType2 size={13} /> Plain
+      </button>
+    </div>
+  );
+}
+
+export function PlainToolbar({ id }: { id: string }) {
+  const syntax = useStore((s) => s.notes[id]?.syntax ?? null);
+  const setSyntax = useStore((s) => s.setSyntax);
+  return (
+    <div className="toolbar plain-toolbar">
+      <FileType2 size={15} />
+      <select
+        className="syntax-select"
+        value={syntax ?? ''}
+        title="Syntax colouring"
+        onChange={(e) => setSyntax(id, e.target.value || null)}
+      >
+        {SYNTAXES.map((s) => (
+          <option key={s.label} value={s.id ?? ''}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+      <span className="tb-hint">Monospace · nothing gets formatted</span>
+      <span className="grow" />
+      <button className="tb-btn" title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}>
+        <Search size={16} />
+      </button>
+      <button className="tb-btn" title="Version history (Ctrl+Shift+H)" onClick={() => useUi.getState().setHistory(id)}>
+        <History size={16} />
+      </button>
+      <NoteTypeSwitch id={id} />
+    </div>
+  );
+}

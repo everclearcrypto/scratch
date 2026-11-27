@@ -28,3 +28,21 @@ export function registerFlusher(id: string, fn: (() => void) | null) {
 export function flushEditors() {
   for (const fn of flushers.values()) fn();
 }
+
+// Find & replace targets (rich or plain editor) by note id.
+import type { FindQuery, FindStats } from './find';
+
+export interface FindTarget {
+  setQuery: (q: FindQuery | null) => FindStats;
+  step: (dir: 1 | -1) => FindStats;
+  replaceOne: (replacement: string) => FindStats;
+  replaceAll: (replacement: string) => number;
+  focus: () => void;
+}
+
+const findTargets = new Map<string, FindTarget>();
+export function registerFindTarget(id: string, t: FindTarget | null) {
+  if (t) findTargets.set(id, t);
+  else findTargets.delete(id);
+}
+export const getFindTarget = (id: string | null) => (id ? findTargets.get(id) : undefined);

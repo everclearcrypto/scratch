@@ -75,7 +75,11 @@ fn get_revision(state: State<'_, AppState>, id: i64) -> Result<Option<db::Revisi
 
 #[tauri::command]
 fn snapshot_note(state: State<'_, AppState>, note_id: String, reason: String, label: Option<String>) -> Result<Option<i64>, String> {
-    let reason = if reason == "before-restore" { "before-restore" } else { "manual" };
+    let reason = match reason.as_str() {
+        "before-restore" => "before-restore",
+        "before-convert" => "before-convert",
+        _ => "manual",
+    };
     with_db(&state, |c| db::snapshot_note(c, &note_id, reason, label.as_deref().filter(|l| !l.trim().is_empty()), now_ms()))
 }
 
@@ -124,6 +128,17 @@ fn expired_trash(state: State<'_, AppState>, days: i64) -> Result<Vec<String>, S
     with_db(&state, |c| db::expired_trash(c, days * 24 * 60 * 60 * 1000, now_ms()))
 }
 
+/// Open a link from a note in the default browser. Only web and email links.
+#[tauri::command]
+fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let lower = url.trim().to_ascii_lowercase();
+    if !(lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")) {
+        return Err("Only web and email links can be opened.".into());
+    }
+    app.opener().open_url(url.trim(), None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -168,7 +183,11 @@ pub fn run() {
             delete_tag,
             search_notes,
             expired_trash,
+            open_url,
             attachments::save_attachment,
+            attachments::pick_attachments,
+            attachments::open_attachment,
+            attachments::save_attachment_as,
             files::export_note,
             files::open_text_files,
             files::scan_notepadpp,

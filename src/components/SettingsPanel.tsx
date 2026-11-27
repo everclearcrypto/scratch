@@ -185,6 +185,31 @@ export function SettingsPanel() {
                 ]}
               />
               <p className="setting-hint">Ctrl+N makes this kind; Ctrl+Shift+N always makes plain text.</p>
+              <div className="sheet-label">Rich text</div>
+              <Toggle
+                on={s.markdownShortcuts}
+                onChange={(markdownShortcuts) => set({ markdownShortcuts })}
+                label="Markdown shortcuts"
+                hint="Typing # , - , 1. , [ ] , > or ``` formats as you type"
+              />
+              <Toggle on={s.spellcheck} onChange={(spellcheck) => set({ spellcheck })} label="Spellcheck" hint="Right-click a word for suggestions" />
+              <Toggle
+                on={s.pastePlain}
+                onChange={(pastePlain) => set({ pastePlain })}
+                label="Paste as plain text by default"
+                hint="Off: Ctrl+V keeps formatting and Ctrl+Shift+V pastes plain"
+              />
+              <div className="sheet-label">Plain text</div>
+              <Toggle on={s.lineNumbers} onChange={(lineNumbers) => set({ lineNumbers })} label="Line numbers" />
+              <Toggle on={s.wrapPlain} onChange={(wrapPlain) => set({ wrapPlain })} label="Word wrap" />
+              <div className="setting-row">
+                <span>Tab width</span>
+                <Seg
+                  value={String(s.tabSize) as '2' | '4' | '8'}
+                  onChange={(v) => set({ tabSize: Number(v) })}
+                  options={[{ id: '2', label: '2' }, { id: '4', label: '4' }, { id: '8', label: '8' }]}
+                />
+              </div>
               <div className="sheet-label">Text size</div>
               <div className="setting-row">
                 <input

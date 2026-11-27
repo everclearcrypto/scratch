@@ -10,10 +10,11 @@ Spec: [scratch_spec.md](scratch_spec.md).
 - **Phase 2 — Library.** Save to Library / Save & Close (Ctrl+S), Inbox, Library (sort, tag AND/OR, type and image filters, bulk actions), Recently closed, Tags (colours, rename/merge, delete), full-text search (Ctrl+Shift+F) with jump-to-match, Archive, Trash with undo, restore, delete forever and optional retention.
 - **Version history (from phase 4, pulled forward).** Automatic snapshots with tiered retention, named versions, preview and line diff, restore as new note or replace current.
 
+- **Phase 3 — Editing.** CodeMirror plain-text editor with per-note syntax colouring, find & replace in both editors, rich↔plain conversion (version saved first), copy with formatting / Markdown / plain, table controls, file attachments as cards, image context menu, Ctrl+click links, editor preferences.
+
 ## Next
 
-### Phase 3 — Editing
-CodeMirror plain-text editor (line numbers, wrap toggle, syntax colouring), find & replace in both editors, rich→plain conversion (snapshot first, so it can be undone), copy as Markdown / HTML, table editing controls, non-image attachments as cards, paste improvements (download remote images on request).
+Carried over from phase 3: downloading remote images from pasted web content on request; copying a *selection* with images to other apps (whole-note "Copy with formatting" already embeds them).
 
 ### Phase 4 — Data ownership
 Full library backup/restore (zip), automatic backups, human-readable bulk export, attachment orphan cleanup (must keep anything referenced by notes *or* revisions).

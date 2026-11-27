@@ -24,6 +24,7 @@ function rowToNote(r: NoteRow, content: string | undefined): Note {
     trashedAt: r.trashedAt,
     prevStatus: r.prevStatus,
     hasImages: r.hasImages,
+    syntax: r.syntax,
     loaded: false,
   };
   if (content === undefined) return base;

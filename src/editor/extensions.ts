@@ -7,8 +7,16 @@ import Highlight from '@tiptap/extension-highlight';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { HexSwatch } from './hexSwatch';
 import { ScratchImage } from './images';
+import { FindReplace } from './find';
+import { FileAttachment, type FileAttachmentOptions } from './fileAttachment';
 
-export function richExtensions(onCopyHex: (hex: string) => void): Extensions {
+export interface RichOptions extends Partial<FileAttachmentOptions> {
+  onCopyHex?: (hex: string) => void;
+}
+
+/** The one schema used by live editors, headless import/export and tests. */
+export function richExtensions(opts: RichOptions | ((hex: string) => void) = {}): Extensions {
+  const o: RichOptions = typeof opts === 'function' ? { onCopyHex: opts } : opts;
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
@@ -21,6 +29,7 @@ export function richExtensions(onCopyHex: (hex: string) => void): Extensions {
       allowBase64: true,
       resize: { enabled: true, directions: ['left', 'right', 'bottom-right'], minWidth: 48, alwaysPreserveAspectRatio: true },
     }),
+    FileAttachment.configure({ onOpen: o.onOpen ?? (() => {}), onSaveAs: o.onSaveAs ?? (() => {}) }),
     Placeholder.configure({ placeholder: 'Start typing…' }),
     TextStyle,
     Color,
@@ -29,6 +38,7 @@ export function richExtensions(onCopyHex: (hex: string) => void): Extensions {
     TableRow,
     TableHeader,
     TableCell,
-    HexSwatch.configure({ onCopy: onCopyHex }),
+    HexSwatch.configure({ onCopy: o.onCopyHex ?? (() => {}) }),
+    FindReplace,
   ];
 }

@@ -67,7 +67,13 @@ Migrations run at startup. Before upgrading an existing schema a consistent copy
 
 ### Attachments
 
-Images are stored once per content as `attachments/<sha256>.<ext>` (atomic write; never modified). Documents reference them as `att:<sha256>.<ext>`. The editor maps that to `http://att.localhost/<file>`, served by a custom URI scheme that only serves validly-named files from the attachment folder. Attachments are never deleted yet; orphan cleanup will only remove files unreferenced by any note or revision.
+Images and other files are stored once per content as `attachments/<sha256>.<ext>` (atomic write; never modified; 200 MB limit). Documents reference them as `att:<sha256>.<ext>` — images in `image` nodes, other files in `fileAttachment` nodes (`src`, original `name`, `size`).
+
+- Images are shown via `http://att.localhost/<file>`, a custom URI scheme that serves **only image types** with validly-named files.
+- Other files are never loaded into the web view. *Open* copies the file to `%TEMP%\scratch-open\…` under its original name and hands it to the default app; executables and scripts (`exe`, `bat`, `ps1`, `js`, `lnk`, …) are refused. *Save as…* copies it out through a save dialog.
+- Attachments are never deleted yet; orphan cleanup will only remove files unreferenced by any note or revision.
+
+Schema 3 adds `notes.syntax` (plain-text syntax mode: `markdown`, `json`, `javascript`, `python`, `css`, `html`, or NULL).
 
 ### Library boundary
 

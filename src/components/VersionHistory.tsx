@@ -15,6 +15,7 @@ const REASON: Record<RevisionMeta['reason'], string> = {
   auto: 'Autosaved',
   'large-change': 'Before a big change',
   'before-restore': 'Before a restore',
+  'before-convert': 'Before changing type',
   manual: 'Saved by you',
 };
 
@@ -33,7 +34,7 @@ function dayLabel(ts: number): string {
 }
 
 function ReadOnlyDoc({ doc }: { doc: JSONContent }) {
-  const extensions = useMemo(() => richExtensions(() => {}), []);
+  const extensions = useMemo(() => richExtensions(), []);
   const editor = useEditor({ extensions, content: doc, editable: false }, [doc]);
   return <EditorContent editor={editor} className="history-doc" />;
 }

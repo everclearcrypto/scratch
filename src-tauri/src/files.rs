@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::attachments::{is_valid_name, mime_for};
+use crate::attachments::{is_image_name, is_valid_name, mime_for};
 use crate::fsutil::{atomic_write, decode_text, safe_file_name};
 use crate::AppState;
 
@@ -68,7 +68,7 @@ pub async fn export_note(app: AppHandle, state: State<'_, AppState>, payload: Ex
         }
         "html" | "htm" => {
             let mut html = payload.html;
-            for a in attachments {
+            for a in attachments.iter().filter(|a| is_image_name(a)) {
                 let token = format!("att:{a}");
                 if html.contains(&token) {
                     let data = std::fs::read(att_dir.join(a.as_str())).map_err(|e| format!("read image {a}: {e}"))?;

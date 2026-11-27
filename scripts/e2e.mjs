@@ -68,7 +68,7 @@ if (phase === 'create') {
   else ok('image restored');
   await page.keyboard.press('Control+Shift+t');
   await page.waitForTimeout(500);
-  const reopened = await page.$eval('.pane:not([hidden]) textarea', (el) => el.value).catch(() => '');
+  const reopened = await page.$eval('.pane:not([hidden]) .cm-content', (el) => el.innerText.trim()).catch(() => '');
   if (reopened !== 'closed but kept') fail(`recently closed note not reopened (got ${JSON.stringify(reopened)})`);
   else ok('closed note reopened with Ctrl+Shift+T');
   await page.click('.win-btn.close');

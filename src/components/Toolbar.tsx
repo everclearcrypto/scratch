@@ -3,8 +3,11 @@ import { useEditorState } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
 import {
   Bold, ChevronDown, Code, Highlighter, Image as ImageIcon, Italic, Link2, List, ListChecks, ListOrdered,
-  Minus, Quote, SquareCode, Strikethrough, Table, Underline, Baseline, Redo2, Undo2, History,
+  Minus, Quote, SquareCode, Strikethrough, Table, Underline, Baseline, Redo2, Undo2, History, Paperclip, Search,
+  BetweenHorizontalStart, BetweenHorizontalEnd, BetweenVerticalStart, BetweenVerticalEnd, Rows3, Columns3, Trash2, PanelTop,
 } from 'lucide-react';
+import { attachFiles } from '../lib/actions';
+import { NoteTypeSwitch } from './PlainToolbar';
 import { useUi } from './uiStore';
 import { useStore } from '../state/store';
 
@@ -65,6 +68,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       task: e.isActive('taskList'),
       quote: e.isActive('blockquote'),
       codeBlock: e.isActive('codeBlock'),
+      table: e.isActive('table'),
       link: e.isActive('link'),
       h: ([1, 2, 3] as const).find((level) => e.isActive('heading', { level })) ?? 0,
       canUndo: e.can().undo(),
@@ -109,8 +113,25 @@ export function Toolbar({ editor }: { editor: Editor }) {
       <Btn title="Insert image" onClick={() => fileInput.current?.click()}><ImageIcon size={I} /></Btn>
       <Btn title="Insert table" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={I} /></Btn>
       <Btn title="Divider" onClick={() => c().setHorizontalRule().run()}><Minus size={I} /></Btn>
+      <Btn title="Attach files" onClick={() => void attachFiles()}><Paperclip size={I} /></Btn>
+      {st.table && (
+        <>
+          <span className="tb-sep" />
+          <span className="tb-group-label">Table</span>
+          <Btn title="Row above" onClick={() => c().addRowBefore().run()}><BetweenHorizontalStart size={I} /></Btn>
+          <Btn title="Row below" onClick={() => c().addRowAfter().run()}><BetweenHorizontalEnd size={I} /></Btn>
+          <Btn title="Column left" onClick={() => c().addColumnBefore().run()}><BetweenVerticalStart size={I} /></Btn>
+          <Btn title="Column right" onClick={() => c().addColumnAfter().run()}><BetweenVerticalEnd size={I} /></Btn>
+          <Btn title="Delete row" onClick={() => c().deleteRow().run()}><Rows3 size={I} /></Btn>
+          <Btn title="Delete column" onClick={() => c().deleteColumn().run()}><Columns3 size={I} /></Btn>
+          <Btn title="Toggle header row" onClick={() => c().toggleHeaderRow().run()}><PanelTop size={I} /></Btn>
+          <Btn title="Delete table" onClick={() => c().deleteTable().run()}><Trash2 size={I} /></Btn>
+        </>
+      )}
       <span className="grow" />
+      <Btn title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}><Search size={I} /></Btn>
       <Btn title="Version history (Ctrl+Shift+H)" onClick={() => { const id = useStore.getState().activeId; if (id) useUi.getState().setHistory(id); }}><History size={I} /></Btn>
+      {useStore.getState().activeId && <NoteTypeSwitch id={useStore.getState().activeId!} />}
 
       <input
         ref={fileInput}

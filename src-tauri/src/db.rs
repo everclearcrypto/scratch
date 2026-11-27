@@ -10,7 +10,7 @@ use std::time::Duration;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
@@ -95,6 +95,9 @@ INSERT INTO notes_fts (id, title, body, tags)
     SELECT id, COALESCE(title, ''), plain_text, '' FROM notes;
 "#;
 
+/// v3: per-note syntax mode for plain-text notes.
+const SCHEMA_V3: &str = "ALTER TABLE notes ADD COLUMN syntax TEXT;";
+
 pub fn open(path: &Path) -> Result<Connection, String> {
     let conn = Connection::open(path).map_err(|e| format!("open database: {e}"))?;
     configure(&conn)?;
@@ -138,6 +141,9 @@ pub fn migrate(conn: &Connection, path: Option<&Path>) -> Result<(), String> {
     if version < 2 {
         tx.execute_batch(SCHEMA_V2).map_err(|e| format!("schema v2: {e}"))?;
     }
+    if version < 3 {
+        tx.execute_batch(SCHEMA_V3).map_err(|e| format!("schema v3: {e}"))?;
+    }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
@@ -162,6 +168,7 @@ pub struct NoteMeta {
     pub prev_status: Option<String>,
     pub has_images: bool,
     pub tags: Vec<String>,
+    pub syntax: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -191,6 +198,8 @@ pub struct NoteSave {
     /// Title as displayed (manual or first line); indexed for search.
     #[serde(default)]
     pub search_title: String,
+    #[serde(default)]
+    pub syntax: Option<String>,
 }
 
 fn tags_by_note(conn: &Connection) -> rusqlite::Result<HashMap<String, Vec<String>>> {
@@ -209,7 +218,7 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
     let mut tags = tags_by_note(conn)?;
     let mut stmt = conn.prepare(
         "SELECT id, title, untitled_number, format, plain_text, status, pinned, color,
-                created_at, updated_at, opened_at, trashed_at, prev_status, has_images
+                created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax
          FROM notes ORDER BY updated_at DESC",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -229,6 +238,7 @@ pub fn load_index(conn: &Connection) -> rusqlite::Result<Vec<NoteMeta>> {
             prev_status: r.get(12)?,
             has_images: r.get::<_, i64>(13)? != 0,
             tags: Vec::new(),
+            syntax: r.get(14)?,
         })
     })?;
     rows.map(|r| {
@@ -307,8 +317,8 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
         }
         tx.execute(
             "INSERT INTO notes (id, title, untitled_number, format, content, plain_text, status, pinned,
-                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, rev)
-             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 1)
+                                color, created_at, updated_at, opened_at, trashed_at, prev_status, has_images, syntax, rev)
+             VALUES (?1, ?2, ?3, ?4, COALESCE(?5, ''), ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 1)
              ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 untitled_number = excluded.untitled_number,
@@ -323,6 +333,7 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 trashed_at = excluded.trashed_at,
                 prev_status = excluded.prev_status,
                 has_images = CASE WHEN ?5 IS NULL THEN notes.has_images ELSE excluded.has_images END,
+                syntax = excluded.syntax,
                 rev = notes.rev + 1",
             params![
                 n.id,
@@ -339,7 +350,8 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
                 n.opened_at,
                 n.trashed_at,
                 n.prev_status,
-                n.has_images as i64
+                n.has_images as i64,
+                n.syntax
             ],
         )?;
         set_note_tags(&tx, &n.id, &n.tags, now)?;
@@ -706,6 +718,7 @@ mod tests {
             has_images: false,
             tags: vec![],
             search_title: String::new(),
+            syntax: None,
         }
     }
 
@@ -893,7 +906,7 @@ mod tests {
         assert_eq!(v, SCHEMA_VERSION);
         assert_eq!(load_contents(&c, &["old".into()]).unwrap()["old"], "kept text");
         assert_eq!(search(&c, "kept", false, false, 5).unwrap().len(), 1); // backfilled index
-        assert!(path.with_extension("pre-v2.bak").exists());
+        assert!(path.with_extension(format!("pre-v{SCHEMA_VERSION}.bak")).exists());
         drop(c);
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { FileType2, FileUp, History, Import, StickyNote } from 'lucide-react';
+import { FileType2, FileUp, Import, StickyNote } from 'lucide-react';
 import { useStore } from '../state/store';
 import { useSettings } from '../state/settings';
 import { useEditors } from '../editor/editorRegistry';
@@ -14,6 +14,8 @@ import { Logo } from './Logo';
 import { useUi } from './uiStore';
 import { Browser } from './Browser';
 import { TagChip } from './TagInput';
+import { PlainToolbar } from './PlainToolbar';
+import { FindBar } from './FindBar';
 
 /** How many recently used notes keep a live editor (preserves undo, cursor, scroll). */
 const LIVE_EDITORS = 8;
@@ -97,18 +99,11 @@ export function Workspace() {
             (activeNote?.format === 'rich' && activeEditor && !activeEditor.isDestroyed ? (
               <Toolbar editor={activeEditor} />
             ) : activeNote?.format === 'plain' ? (
-              <div className="toolbar plain-toolbar">
-                <FileType2 size={15} />
-                <span>Plain text</span>
-                <span className="tb-hint">Monospace · nothing gets formatted</span>
-                <span className="grow" />
-                <button className="tb-btn" title="Version history (Ctrl+Shift+H)" onClick={() => activeNote && useUi.getState().setHistory(activeNote.id)}>
-                  <History size={16} />
-                </button>
-              </div>
+              <PlainToolbar id={activeNote.id} />
             ) : (
               <div className="toolbar" />
             ))}
+          <FindBar />
           {activeNote && activeNote.tags.length > 0 && (
             <div className="tag-bar">
               {activeNote.tags.map((t) => (

@@ -23,6 +23,13 @@ export interface Settings {
   editorSize: number;
   /** Days before notes in Trash are deleted for good; 0 = never. */
   trashRetentionDays: number;
+  markdownShortcuts: boolean;
+  spellcheck: boolean;
+  /** Ctrl+V pastes plain text by default (Ctrl+Shift+V does the opposite). */
+  pastePlain: boolean;
+  lineNumbers: boolean;
+  wrapPlain: boolean;
+  tabSize: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -41,6 +48,12 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultFormat: 'rich',
   editorSize: 15,
   trashRetentionDays: 0,
+  markdownShortcuts: true,
+  spellcheck: true,
+  pastePlain: false,
+  lineNumbers: true,
+  wrapPlain: true,
+  tabSize: 4,
 };
 
 const LOCAL_KEY = 'scratch.settings';

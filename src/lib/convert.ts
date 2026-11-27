@@ -51,6 +51,9 @@ export function docToText(doc: JSONContent | null | undefined): string {
       case 'image':
         lines.push(indent + inline(n));
         break;
+      case 'fileAttachment':
+        lines.push(`${indent}[file: ${n.attrs?.name ?? 'file'}]`);
+        break;
       case 'table':
         (n.content ?? []).forEach((row) =>
           lines.push(indent + (row.content ?? []).map((cell) => (cell.content ?? []).map(inline).join(' ')).join('\t')),

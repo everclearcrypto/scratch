@@ -1,7 +1,6 @@
-import { Archive, BookMarked, Copy, CopyPlus, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2 } from 'lucide-react';
+import { Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2 } from 'lucide-react';
 import { useStore } from '../state/store';
-import { docToText } from '../lib/convert';
-import { saveCopy } from '../lib/actions';
+import { copyNoteAs, requestConvert, saveCopy } from '../lib/actions';
 import type { MenuItem } from './ContextMenu';
 import { useUi } from './uiStore';
 
@@ -37,14 +36,12 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
     { label: 'Version history…', icon: <History size={I} />, shortcut: 'Ctrl+Shift+H', onSelect: () => ui.setHistory(id) },
     { label: 'Save a copy as file…', icon: <FileDown size={I} />, shortcut: 'Ctrl+Shift+S', onSelect: () => void saveCopy(id) },
     { label: 'Duplicate', icon: <CopyPlus size={I} />, disabled: !n.loaded, onSelect: () => s.duplicate(id) },
-    {
-      label: 'Copy as plain text',
-      icon: <Copy size={I} />,
-      onSelect: () => {
-        const text = n.format === 'rich' && n.rich ? docToText(n.rich) : n.plain;
-        void navigator.clipboard.writeText(text).then(() => s.showToast('Copied note text'));
-      },
-    },
+    { label: 'Copy with formatting', icon: <ClipboardCopy size={I} />, onSelect: () => void copyNoteAs(id, 'formatted') },
+    { label: 'Copy as Markdown', icon: <FileCode size={I} />, onSelect: () => void copyNoteAs(id, 'markdown') },
+    { label: 'Copy as plain text', icon: <Copy size={I} />, onSelect: () => void copyNoteAs(id, 'plain') },
+    n.format === 'rich'
+      ? { label: 'Convert to plain text…', icon: <FileType2 size={I} />, onSelect: () => requestConvert(id, 'plain') }
+      : { label: 'Convert to rich text', icon: <StickyNote size={I} />, onSelect: () => requestConvert(id, 'rich') },
     { kind: 'sep' },
     { label: 'Close', icon: <X size={I} />, shortcut: 'Ctrl+W', onSelect: () => s.close(id) },
     { label: 'Close others', icon: <Layers size={I} />, disabled: !others.length, onSelect: () => s.closeMany(others) },

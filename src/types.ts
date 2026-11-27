@@ -30,6 +30,8 @@ export interface Note {
   prevStatus: NoteStatus | null;
   /** From the database, for notes whose content isn't loaded. */
   hasImages?: boolean;
+  /** Syntax colouring for plain-text notes (null = none). */
+  syntax?: string | null;
   /** Whether `rich`/`plain` hold the full content (closed notes load lazily). */
   loaded: boolean;
 }

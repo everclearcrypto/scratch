@@ -8,7 +8,8 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 
 - Tabs across the top **and** a list of open notes down the side, kept in the same order. Drag to reorder in either.
 - Rich-text notes (headings, lists, checklists, quotes, code, tables, links, colours, highlights) with Markdown shortcuts (`# `, `- `, `1. `, `[ ] `, `> `, ` ``` `).
-- Plain-text notes for code, prompts and raw data.
+- Plain-text notes for code, prompts and raw data, with line numbers and optional syntax colouring. Switch any note between rich and plain.
+- Find & Replace (regex supported), file attachments, copy as Markdown / formatted / plain.
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
 - Library with tags, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
@@ -45,6 +46,8 @@ Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1…9 | Switch notes |
 | Ctrl+P | Jump to any note by title or text |
 | Ctrl+O | Open .txt / .md files as notes |
+| Ctrl+F / Ctrl+H | Find / Find & replace in the note |
+| Ctrl+click a link | Open it in the browser |
 | Ctrl+S | Save to Library (title & tags) |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+Shift+H | Version history |

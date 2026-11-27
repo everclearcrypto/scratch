@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { ClipboardCopy, ImageDown, Maximize2, Trash2 } from 'lucide-react';
 import { useStore } from '../state/store';
-import { registerFlusher, useEditors } from '../editor/editorRegistry';
+import { useSettings } from '../state/settings';
+import { registerFindTarget, registerFlusher, useEditors } from '../editor/editorRegistry';
 import { richExtensions } from '../editor/extensions';
-import { imageFiles, insertImages, stripRemoteImages } from '../editor/images';
+import { attachmentFile, copyImage, droppedFiles, insertFiles, stripRemoteImages } from '../editor/images';
+import { richFind } from '../editor/find';
+import { openAttachment, openLink, saveAttachmentAs } from '../lib/actions';
+import { displayTitle } from '../lib/notes';
+import { useMenu } from './ContextMenu';
+import { useUi } from './uiStore';
 
 const SAVE_DELAY = 250;
 
@@ -31,37 +38,104 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
   const updateRich = useStore((s) => s.updateRich);
   const showToast = useStore((s) => s.showToast);
   const register = useEditors((s) => s.register);
+  const markdownShortcuts = useSettings((s) => s.markdownShortcuts);
+  const spellcheck = useSettings((s) => s.spellcheck);
   const pending = useRef<number | undefined>(undefined);
   const flush = useRef<() => void>(() => {});
 
-  const extensions = useMemo(() => richExtensions((hex) => showToast(`Copied ${hex}`)), [showToast]);
-  const onImageError = (msg: string) => showToast(msg, 'error');
+  const extensions = useMemo(
+    () =>
+      richExtensions({
+        onCopyHex: (hex) => showToast(`Copied ${hex}`),
+        onOpen: (a) => attachmentFile(a.src) && void openAttachment(attachmentFile(a.src)!, a.name),
+        onSaveAs: (a) => attachmentFile(a.src) && void saveAttachmentAs(attachmentFile(a.src)!, a.name),
+      }),
+    [showToast],
+  );
+  const onFileError = (msg: string) => showToast(msg, 'error');
 
   const editor = useEditor(
     {
       extensions,
       content: useStore.getState().notes[noteId]?.rich ?? '',
       autofocus: active ? 'end' : false,
+      enableInputRules: markdownShortcuts,
       editorProps: {
-        attributes: { class: 'prose', spellcheck: 'true' },
+        attributes: { class: 'prose', spellcheck: String(useSettings.getState().spellcheck) },
         transformPastedHTML: stripRemoteImages,
         handlePaste: (view, event) => {
-          // Prefer real image data (Snipping Tool, "Copy image") over HTML that
-          // would only reference a remote URL.
-          const files = imageFiles(event.clipboardData?.files);
-          if (!files.length) return false;
-          event.preventDefault();
-          void insertImages(view, files, undefined, onImageError);
-          return true;
+          // Real file data (Snipping Tool, "Copy image", files from Explorer)
+          // beats HTML that would only reference a remote URL.
+          const files = droppedFiles(event.clipboardData?.files);
+          if (files.length) {
+            event.preventDefault();
+            void insertFiles(view, files, undefined, onFileError);
+            return true;
+          }
+          if (useSettings.getState().pastePlain) {
+            const text = event.clipboardData?.getData('text/plain');
+            if (text) {
+              event.preventDefault();
+              view.pasteText(text);
+              return true;
+            }
+          }
+          return false;
         },
         handleDrop: (view, event, _slice, moved) => {
           if (moved) return false;
-          const files = imageFiles(event.dataTransfer?.files);
+          const files = droppedFiles(event.dataTransfer?.files);
           if (!files.length) return false;
           event.preventDefault();
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          void insertImages(view, files, at?.pos, onImageError);
+          void insertFiles(view, files, at?.pos, onFileError);
           return true;
+        },
+        handleClick: (_view, _pos, event) => {
+          const a = (event.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
+          if (a && (event.ctrlKey || event.metaKey)) {
+            void openLink(a.getAttribute('href') ?? '');
+            return true;
+          }
+          return false;
+        },
+        handleDOMEvents: {
+          contextmenu: (view, event) => {
+            const img = (event.target as HTMLElement).closest('img');
+            if (!img || !view.dom.contains(img)) return false;
+            event.preventDefault();
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            let pos = at?.inside ?? -1;
+            if (pos < 0 || view.state.doc.nodeAt(pos)?.type.name !== 'image') pos = at?.pos ?? -1;
+            const src = img.getAttribute('src') ?? '';
+            const file = attachmentFile(src);
+            const title = displayTitle(useStore.getState().notes[noteId]);
+            useMenu.getState().show(event.clientX, event.clientY, [
+              { label: 'View full size', icon: <Maximize2 size={15} />, onSelect: () => useUi.getState().setLightbox(src) },
+              {
+                label: 'Copy image',
+                icon: <ClipboardCopy size={15} />,
+                onSelect: () => void copyImage(src).then(() => showToast('Image copied')).catch((e) => showToast(`Couldn't copy: ${e}`, 'error')),
+              },
+              {
+                label: 'Save image as…',
+                icon: <ImageDown size={15} />,
+                disabled: !file,
+                onSelect: () => file && void saveAttachmentAs(file, `${title} image.${file.split('.').pop()}`),
+              },
+              { kind: 'sep' },
+              {
+                label: 'Remove image',
+                icon: <Trash2 size={15} />,
+                danger: true,
+                onSelect: () => {
+                  const node = view.state.doc.nodeAt(pos);
+                  if (node?.type.name === 'image') view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize));
+                },
+              },
+            ]);
+            return true;
+          },
         },
       },
       onUpdate: ({ editor }) => {
@@ -77,17 +151,32 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
       // Fires before the editor tears down its schema, so a pending edit can still be read.
       onDestroy: () => flush.current(),
     },
-    [noteId],
+    [noteId, markdownShortcuts],
   );
 
   useEffect(() => {
     register(noteId, editor);
     registerFlusher(noteId, () => flush.current());
+    registerFindTarget(
+      noteId,
+      editor && {
+        setQuery: (q) => richFind.setQuery(editor.view, q),
+        step: (d) => richFind.step(editor.view, d),
+        replaceOne: (r) => richFind.replaceOne(editor.view, r),
+        replaceAll: (r) => richFind.replaceAll(editor.view, r),
+        focus: () => editor.commands.focus(),
+      },
+    );
     return () => {
       register(noteId, null);
       registerFlusher(noteId, null);
+      registerFindTarget(noteId, null);
     };
   }, [editor, noteId, register]);
+
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dom.setAttribute('spellcheck', String(spellcheck));
+  }, [editor, spellcheck]);
 
   // After opening from search, jump to the first match.
   const reveal = useStore((s) => (s.reveal?.id === noteId ? s.reveal.term : null));

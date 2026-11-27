@@ -2,6 +2,17 @@ import { create } from 'zustand';
 
 export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search';
 
+export interface ConfirmRequest {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  /** Runs when the cancel button (not Esc / outside click) is chosen. */
+  onCancel?: () => void;
+}
+
 /** Transient UI state that is never persisted. */
 export const useUi = create<{
   settingsOpen: boolean;
@@ -14,11 +25,20 @@ export const useUi = create<{
   saveDialogId: string | null;
   /** Note whose version history is open. */
   historyId: string | null;
+  /** Find bar: closed, find only, or find + replace. `seed` prefills the search. */
+  find: { mode: 'find' | 'replace'; seed: string; nonce: number } | null;
+  confirm: ConfirmRequest | null;
+  /** Image shown full size. */
+  lightbox: string | null;
   setSettings: (open: boolean) => void;
   setImport: (open: boolean) => void;
   setView: (view: BrowserView | null, tag?: string | null) => void;
   setSaveDialog: (id: string | null) => void;
   setHistory: (id: string | null) => void;
+  openFind: (mode: 'find' | 'replace', seed?: string) => void;
+  closeFind: () => void;
+  ask: (req: ConfirmRequest | null) => void;
+  setLightbox: (src: string | null) => void;
 }>((set) => ({
   settingsOpen: false,
   importOpen: false,
@@ -26,9 +46,16 @@ export const useUi = create<{
   viewTag: null,
   saveDialogId: null,
   historyId: null,
+  find: null,
+  confirm: null,
+  lightbox: null,
   setSettings: (open) => set({ settingsOpen: open }),
   setImport: (open) => set({ importOpen: open }),
   setView: (view, tag = null) => set({ view, viewTag: tag }),
   setSaveDialog: (id) => set({ saveDialogId: id }),
   setHistory: (id) => set({ historyId: id }),
+  openFind: (mode, seed = '') => set({ find: { mode, seed, nonce: Date.now() } }),
+  closeFind: () => set({ find: null }),
+  ask: (req) => set({ confirm: req }),
+  setLightbox: (src) => set({ lightbox: src }),
 }));

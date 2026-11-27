@@ -13,6 +13,7 @@ import { ImportDialog } from './components/ImportDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { VersionHistory } from './components/VersionHistory';
 import { useUi } from './components/uiStore';
+import { ConfirmDialog, Lightbox } from './components/Overlays';
 
 function useGlobalShortcuts() {
   useEffect(() => {
@@ -22,7 +23,7 @@ function useGlobalShortcuts() {
       const settings = useSettings.getState();
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      const dialogOpen = ui.saveDialogId || ui.historyId || ui.importOpen || ui.settingsOpen;
+      const dialogOpen = ui.saveDialogId || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.lightbox;
       let handled = true;
       if (ctrl && !e.shiftKey && k === 'n') {
         ui.setView(null);
@@ -37,6 +38,8 @@ function useGlobalShortcuts() {
       } else if (ctrl && e.key === 'Tab') s.cycle(e.shiftKey ? -1 : 1);
       else if (ctrl && !e.shiftKey && k === 'p') s.setSwitcher(!s.switcherOpen);
       else if (ctrl && e.shiftKey && k === 'f') ui.setView(ui.view === 'search' ? null : 'search');
+      else if (ctrl && !e.shiftKey && (k === 'f' || k === 'h') && s.activeId && !ui.view && !dialogOpen)
+        ui.openFind(k === 'h' ? 'replace' : 'find', window.getSelection()?.toString() ?? '');
       else if (ctrl && !e.shiftKey && k === 'o') void openFiles();
       else if (ctrl && e.shiftKey && k === 's') void saveCopy(s.activeId);
       else if (ctrl && !e.shiftKey && k === 's') s.activeId && ui.setSaveDialog(s.activeId);
@@ -103,6 +106,8 @@ export default function App() {
       <ImportDialog />
       <SaveDialog />
       <VersionHistory />
+      <ConfirmDialog />
+      <Lightbox />
       <Toast />
     </div>
   );

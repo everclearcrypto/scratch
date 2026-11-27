@@ -40,6 +40,7 @@ export function toSave(n: Note): NoteSave {
     tags: n.tags,
     trashedAt: n.trashedAt,
     prevStatus: n.prevStatus,
+    syntax: n.syntax ?? null,
     status: n.status,
     pinned: n.pinned,
     color: n.color,

@@ -3,11 +3,11 @@ import type { EditorView } from '@tiptap/pm/view';
 import { isTauri } from '../lib/platform';
 import { backend } from '../persist/backend';
 
-// Images live in the library's attachment folder. Notes store a stable
-// reference `att:<sha256>.<ext>`; it is mapped to a loadable URL only when
-// rendered, so stored notes never contain machine-specific paths.
+// Images and files live in the library's attachment folder. Notes store a
+// stable reference `att:<sha256>.<ext>`; for images it is mapped to a loadable
+// URL only when rendered, so stored notes never contain machine-specific paths.
 
-const ATT = /^att:([0-9a-f]{64}\.[a-z0-9]{1,5})$/;
+const ATT = /^att:([0-9a-f]{64}\.[a-z0-9]{1,10})$/;
 const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
 const BASE = isWindows ? 'http://att.localhost/' : 'att://localhost/';
 
@@ -22,13 +22,19 @@ export function fromDisplayUrl(src: string | null): string | null {
   return src.startsWith(BASE) ? `att:${src.slice(BASE.length)}` : src;
 }
 
-/** Attachment file names referenced by a document. */
+/** Stored file name of an `att:` reference (or its display URL). */
+export function attachmentFile(src: string | null | undefined): string | null {
+  const m = ATT.exec(fromDisplayUrl(src ?? null) ?? '');
+  return m ? m[1] : null;
+}
+
+/** Attachment file names referenced by a document (images and file cards). */
 export function attachmentsIn(node: { type?: string; attrs?: Record<string, unknown>; content?: unknown[] } | null): string[] {
   const out = new Set<string>();
   const walk = (n: typeof node) => {
     if (!n) return;
     const src = n.attrs?.src;
-    if (n.type === 'image' && typeof src === 'string') {
+    if ((n.type === 'image' || n.type === 'fileAttachment') && typeof src === 'string') {
       const m = ATT.exec(src);
       if (m) out.add(m[1]);
     }
@@ -77,22 +83,46 @@ export async function storeImage(file: Blob): Promise<string> {
   return `att:${name}`;
 }
 
-export const imageFiles = (list: FileList | null | undefined) =>
-  Array.from(list ?? []).filter((f) => f.type.startsWith('image/'));
+const isImage = (f: File) => f.type in EXT;
+export const droppedFiles = (list: FileList | null | undefined) => Array.from(list ?? []);
 
-/** Insert images at the selection, or at a drop position. */
-export async function insertImages(view: EditorView, files: File[], pos?: number, onError?: (msg: string) => void) {
+/** Insert images and file cards at the selection, or at a drop position. */
+export async function insertFiles(view: EditorView, files: File[], pos?: number, onError?: (msg: string) => void) {
   for (const file of files) {
     try {
-      const src = await storeImage(file);
+      let node;
+      if (isImage(file)) {
+        const src = await storeImage(file);
+        node = view.state.schema.nodes.image.create({ src, alt: file.name || 'image' });
+      } else {
+        if (!isTauri) throw new Error('attaching files works in the desktop app');
+        const ext = file.name.includes('.') ? file.name.split('.').pop()! : 'bin';
+        const name = await backend.saveAttachment(new Uint8Array(await file.arrayBuffer()), ext);
+        node = view.state.schema.nodes.fileAttachment.create({ src: `att:${name}`, name: file.name || name, size: file.size });
+      }
       if (view.isDestroyed) return;
-      const node = view.state.schema.nodes.image.create({ src, alt: file.name || 'image' });
-      const tr = pos !== undefined ? view.state.tr.insert(pos, node) : view.state.tr.replaceSelectionWith(node);
+      const tr = pos !== undefined ? view.state.tr.insert(Math.min(pos, view.state.doc.content.size), node) : view.state.tr.replaceSelectionWith(node);
       view.dispatch(tr.scrollIntoView());
+      if (pos !== undefined) pos += node.nodeSize;
     } catch (e) {
-      onError?.(`Image not added: ${String(e)}`);
+      onError?.(`“${file.name}” not added: ${String(e)}`);
     }
   }
+}
+
+/** Copy an image to the clipboard as PNG (the format every app accepts). */
+export async function copyImage(src: string) {
+  const blob = await (await fetch(src)).blob();
+  let png = blob;
+  if (blob.type !== 'image/png') {
+    const bmp = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0);
+    png = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/png'));
+  }
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 }
 
 /**

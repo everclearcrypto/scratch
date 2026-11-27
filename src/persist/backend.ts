@@ -19,6 +19,7 @@ export interface NoteRow {
   prevStatus: NoteStatus | null;
   hasImages: boolean;
   tags: string[];
+  syntax: string | null;
 }
 
 export interface NoteSave extends Omit<NoteRow, 'hasImages'> {
@@ -31,7 +32,7 @@ export interface NoteSave extends Omit<NoteRow, 'hasImages'> {
 export interface RevisionMeta {
   id: number;
   createdAt: number;
-  reason: 'auto' | 'large-change' | 'before-restore' | 'manual';
+  reason: 'auto' | 'large-change' | 'before-restore' | 'before-convert' | 'manual';
   label: string | null;
   title: string | null;
   format: NoteFormat;
@@ -99,7 +100,7 @@ export const backend = {
 
   listRevisions: (noteId: string) => invoke<RevisionMeta[]>('list_revisions', { noteId }),
   getRevision: (id: number) => invoke<Revision | null>('get_revision', { id }),
-  snapshotNote: (noteId: string, reason: 'manual' | 'before-restore', label?: string) =>
+  snapshotNote: (noteId: string, reason: 'manual' | 'before-restore' | 'before-convert', label?: string) =>
     invoke<number | null>('snapshot_note', { noteId, reason, label: label ?? null }),
   labelRevision: (id: number, label: string | null) => invoke<void>('label_revision', { id, label }),
 
@@ -116,6 +117,9 @@ export const backend = {
     const core = await import('@tauri-apps/api/core');
     return core.invoke<string>('save_attachment', bytes, { headers: { 'x-ext': ext } });
   },
+  pickAttachments: () => invoke<{ file: string; name: string; size: number }[]>('pick_attachments'),
+  openAttachment: (file: string, name: string) => invoke<void>('open_attachment', { file, name }),
+  saveAttachmentAs: (file: string, name: string) => invoke<string | null>('save_attachment_as', { file, name }),
   exportNote: (payload: ExportPayload) => invoke<string | null>('export_note', { payload }),
   openTextFiles: () => invoke<OpenedFile[]>('open_text_files'),
   scanNotepadpp: () => invoke<NppTab[] | null>('scan_notepadpp'),
