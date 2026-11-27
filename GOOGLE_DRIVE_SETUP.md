@@ -25,7 +25,7 @@ Use a project of its own called "Scratch" (an existing project also works: skip 
 
 1. Scratch → **Settings → Sync**. Set **This PC → Name** to `Odin`.
 2. Choose **Google Drive**, paste the Client ID and Client secret, click **Connect Google account**.
-3. Your browser opens Google's sign-in. Choose your account. If you see *"Google hasn't verified this app"*, click **Continue** — it's your own app. Allow access to *files created by this app*.
+3. Your browser opens Google's sign-in. Choose your account. If you see *"Google hasn't verified this app"*, click **Advanced → Go to Scratch**: it's your own app. On the permissions page, **tick** *"See, edit, create and delete only the specific Google Drive files you use with this app"* (Google may leave it unticked), then Continue.
 4. The browser says "Scratch is connected". Back in Scratch the first sync runs; the status bar shows **Personal · synced just now**. Drive now has `Scratch Sync/device-<id>.json.gz` plus your images.
 
 ## 3. Connect Bahamut
@@ -48,7 +48,9 @@ Use a project of its own called "Scratch" (an existing project also works: skip 
 | Message | Fix |
 |---|---|
 | "Google sign-in expired" | Settings → Sync → Disconnect, then Connect again. Publishing the app (step 1.5) stops 7-day expiry. |
-| 403 / "Google refused access" | Drive API not enabled for the project, or your account isn't a test user. |
+| "Google Drive access wasn't allowed" | On Google's sign-in page the box for *"See, edit, create and delete only the specific Google Drive files you use with this app"* was unticked. Disconnect, Connect again, and tick it. |
+| "The Google Drive API is off…" | Enable **Google Drive API** in the project the Desktop client belongs to (check the project picker), wait a few minutes, then Sync now. |
+| "Google didn't accept the Client ID or secret" | Copy both again from Google Auth Platform → Clients → Scratch. |
 | `redirect_uri_mismatch` | The client must be type **Desktop app**. |
 | "… runs a newer version of Scratch" | Update this PC. |
 | Sync timed out at sign-in | The browser tab was left open; click Connect again. |

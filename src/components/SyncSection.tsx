@@ -15,6 +15,7 @@ export function SyncSection({ libraryName }: { libraryName: string }) {
   const [secret, setSecret] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [name, setName] = useState('');
+  const [choosingGoogle, setChoosingGoogle] = useState(false);
 
   useEffect(() => {
     void refreshSyncInfo();
@@ -29,7 +30,10 @@ export function SyncSection({ libraryName }: { libraryName: string }) {
 
   if (!isTauri) return <p className="setting-hint">Sync works in the desktop app.</p>;
   if (!info) return <p className="setting-hint">Loading…</p>;
-  const provider = info.config.provider === 'folder' || info.config.provider === 'gdrive' ? info.config.provider : 'off';
+  const saved = info.config.provider === 'folder' || info.config.provider === 'gdrive' ? info.config.provider : 'off';
+  // Google Drive is only saved once an account is connected; until then the
+  // choice lives here, so refreshes (e.g. renaming the PC) don't undo it.
+  const provider = saved === 'off' && choosingGoogle ? 'gdrive' : saved;
   const others = Object.entries(info.devices);
 
   const setProvider = async (p: 'off' | 'folder' | 'gdrive', folder: string | null = info.config.folder) => {
@@ -70,21 +74,30 @@ export function SyncSection({ libraryName }: { libraryName: string }) {
 
       <div className="sheet-label">Sync “{libraryName}” with</div>
       <div className="seg" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        <button className={provider === 'off' ? 'on' : ''} onClick={() => provider !== 'off' && void setProvider('off')}>
+        <button
+          className={provider === 'off' ? 'on' : ''}
+          onClick={() => {
+            setChoosingGoogle(false);
+            if (saved !== 'off') void setProvider('off');
+          }}
+        >
           <HardDrive size={14} /> This PC only
         </button>
         <button
           className={provider === 'folder' ? 'on' : ''}
           onClick={async () => {
             const dir = info.config.folder ?? (await backend.pickFolder('Choose a folder that your other PCs also sync'));
-            if (dir) void setProvider('folder', dir);
+            if (dir) {
+              setChoosingGoogle(false);
+              void setProvider('folder', dir);
+            }
           }}
         >
           <FolderSync size={14} /> A folder
         </button>
         <button
           className={provider === 'gdrive' ? 'on' : ''}
-          onClick={() => (info.config.account ? void setProvider('gdrive') : useSync.setState({ info: { ...info, config: { ...info.config, provider: 'gdrive' } } }))}
+          onClick={() => (info.config.account ? void setProvider('gdrive') : setChoosingGoogle(true))}
         >
           <Cloud size={14} /> Google Drive
         </button>
@@ -128,7 +141,10 @@ export function SyncSection({ libraryName }: { libraryName: string }) {
               </span>
               <button
                 className="btn small ghost"
-                onClick={() => void backend.googleDisconnect().then(refreshSyncInfo).catch((e) => toast(String(e), 'error'))}
+                onClick={() => {
+                  setChoosingGoogle(true); // stay on Google Drive so reconnecting is one click
+                  void backend.googleDisconnect().then(refreshSyncInfo).catch((e) => toast(String(e), 'error'));
+                }}
               >
                 <Link2Off size={14} /> Disconnect
               </button>

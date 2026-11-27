@@ -28,7 +28,73 @@ const SCOPE: &str = "https://www.googleapis.com/auth/drive.file openid email";
 const KEYRING_SERVICE: &str = "Scratch Sync";
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(60))).build().into()
+    // Error statuses come back as responses so Google's explanation can be read.
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(60)))
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
+type Resp = ureq::http::Response<ureq::Body>;
+
+trait Checked {
+    /// Network failure or an error status → a message that says what to do.
+    fn checked(self) -> Result<Resp, String>;
+}
+
+impl Checked for Result<Resp, ureq::Error> {
+    fn checked(self) -> Result<Resp, String> {
+        let mut r = self.map_err(|e| format!("Can't reach Google Drive: {e}"))?;
+        let code = r.status().as_u16();
+        if code < 400 {
+            return Ok(r);
+        }
+        let body = r.body_mut().read_to_string().unwrap_or_default();
+        Err(google_error(code, &body))
+    }
+}
+
+/// Turn Google's error JSON into advice. Drive API errors look like
+/// {"error":{"message","errors":[{"reason"}],"details":[{"reason","metadata"}]}};
+/// the token endpoint uses {"error":"invalid_grant","error_description"}.
+fn google_error(code: u16, body: &str) -> String {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let mut reasons: Vec<String> = Vec::new();
+    if let Some(s) = v["error"].as_str() {
+        reasons.push(s.to_string());
+    }
+    for r in v["error"]["errors"].as_array().into_iter().flatten().chain(v["error"]["details"].as_array().into_iter().flatten()) {
+        if let Some(s) = r["reason"].as_str() {
+            reasons.push(s.to_string());
+        }
+    }
+    let message = v["error"]["message"].as_str().or(v["error_description"].as_str()).unwrap_or("").trim().to_string();
+    let has = |k: &str| reasons.iter().any(|r| r.eq_ignore_ascii_case(k));
+    let project = v["error"]["details"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find_map(|d| d["metadata"]["consumer"].as_str().map(|c| c.trim_start_matches("projects/").to_string()));
+
+    if has("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || has("insufficientPermissions") || has("insufficientScopes") {
+        "Google Drive access wasn't allowed. In Settings → Sync click Disconnect, then Connect again and tick the box for Google Drive files on Google's page.".into()
+    } else if has("SERVICE_DISABLED") || has("accessNotConfigured") {
+        format!(
+            "The Google Drive API is off for the Cloud project this client belongs to{}. Enable it in that project (APIs & Services → Library), wait a few minutes, then Sync now.",
+            project.map(|p| format!(" (project number {p})")).unwrap_or_default()
+        )
+    } else if has("invalid_client") || has("unauthorized_client") {
+        "Google didn't accept the Client ID or secret. Check they're from a \"Desktop app\" client and paste them again.".into()
+    } else if has("invalid_grant") || code == 401 {
+        "Google sign-in expired or was removed. Disconnect and connect again in Settings → Sync.".into()
+    } else if code == 429 || has("rateLimitExceeded") || has("userRateLimitExceeded") {
+        "Google Drive is busy (rate limit). Scratch will try again shortly.".into()
+    } else if message.is_empty() {
+        format!("Google Drive error {code}")
+    } else {
+        format!("Google Drive error {code}: {message}")
+    }
 }
 
 fn enc(s: &str) -> String {
@@ -48,15 +114,6 @@ fn random(n: usize) -> Result<Vec<u8>, String> {
     let mut v = vec![0u8; n];
     getrandom::fill(&mut v).map_err(|e| e.to_string())?;
     Ok(v)
-}
-
-fn http_err(e: ureq::Error) -> String {
-    match e {
-        ureq::Error::StatusCode(401) => "Google sign-in expired. Connect again in Settings → Sync.".into(),
-        ureq::Error::StatusCode(403) => "Google refused access (403). Check the API is enabled for your OAuth client.".into(),
-        ureq::Error::StatusCode(code) => format!("Google Drive error {code}"),
-        other => format!("Can't reach Google Drive: {other}"),
-    }
 }
 
 pub fn keyring_entry(library_id: &str) -> Result<keyring::Entry, String> {
@@ -132,12 +189,19 @@ pub fn sign_in(client_id: &str, client_secret: &str, open: impl Fn(&str) -> Resu
                 ("grant_type", "authorization_code"),
                 ("code_verifier", verifier.as_str()),
             ])
-            .map_err(http_err)?
+            .checked()?
             .body_mut()
             .read_to_string()
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
+    // Google's consent page lets people untick individual permissions; without
+    // Drive every later request fails, so say so now instead of at first sync.
+    if let Some(granted) = resp["scope"].as_str() {
+        if !granted.split_whitespace().any(|s| s == "https://www.googleapis.com/auth/drive.file") {
+            return Err("Google Drive access wasn't allowed. Click Connect again and tick the box for Google Drive files on Google's page.".into());
+        }
+    }
     let refresh_token = resp["refresh_token"].as_str().ok_or("Google didn't return a refresh token")?.to_string();
     let email = resp["id_token"]
         .as_str()
@@ -208,7 +272,7 @@ impl GDrive {
                     ("refresh_token", self.refresh_token.as_str()),
                     ("grant_type", "refresh_token"),
                 ])
-                .map_err(http_err)?
+                .checked()?
                 .body_mut()
                 .read_to_string()
                 .map_err(|e| e.to_string())?,
@@ -226,7 +290,7 @@ impl GDrive {
             .get(url)
             .header("Authorization", &format!("Bearer {}", self.token()?))
             .call()
-            .map_err(http_err)?
+            .checked()?
             .body_mut()
             .read_to_string()
             .map_err(|e| e.to_string())?;
@@ -268,7 +332,7 @@ impl GDrive {
                     .header("Authorization", &format!("Bearer {}", self.token()?))
                     .header("Content-Type", "application/json")
                     .send(body.to_string().as_bytes())
-                    .map_err(http_err)?
+                    .checked()?
                     .body_mut()
                     .read_to_string()
                     .map_err(|e| e.to_string())?;
@@ -292,7 +356,7 @@ impl GDrive {
             .get(&format!("{API}/files/{}?alt=media", enc(file_id)))
             .header("Authorization", &format!("Bearer {}", self.token()?))
             .call()
-            .map_err(http_err)?
+            .checked()?
             .body_mut()
             .with_config()
             .limit(500 * 1024 * 1024)
@@ -314,7 +378,7 @@ impl GDrive {
             .header("Authorization", &format!("Bearer {}", self.token()?))
             .header("Content-Type", &format!("multipart/related; boundary={boundary}"))
             .send(&body[..])
-            .map_err(http_err)?;
+            .checked()?;
         Ok(())
     }
 }
@@ -347,7 +411,7 @@ impl Provider for GDrive {
                     .header("Authorization", &format!("Bearer {}", self.token()?))
                     .header("Content-Type", "application/gzip")
                     .send(bytes)
-                    .map_err(http_err)?;
+                    .checked()?;
                 Ok(())
             }
             None => self.create(
@@ -392,6 +456,19 @@ impl Provider for GDrive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explains_google_errors() {
+        let scope = r#"{"error":{"code":403,"message":"Request had insufficient authentication scopes.","errors":[{"reason":"insufficientPermissions"}],"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}"#;
+        assert!(google_error(403, scope).contains("tick the box"));
+        let off = r#"{"error":{"code":403,"message":"Google Drive API has not been used in project 123 before or it is disabled.","errors":[{"reason":"accessNotConfigured"}],"details":[{"reason":"SERVICE_DISABLED","metadata":{"consumer":"projects/123"}}]}}"#;
+        let m = google_error(403, off);
+        assert!(m.contains("API is off") && m.contains("123"), "{m}");
+        assert!(google_error(400, r#"{"error":"invalid_grant","error_description":"Token has been expired or revoked."}"#).contains("expired"));
+        assert!(google_error(401, r#"{"error":"invalid_client"}"#).contains("Client ID"));
+        assert_eq!(google_error(500, "<html>"), "Google Drive error 500");
+        assert_eq!(google_error(403, r#"{"error":{"message":"Something else"}}"#), "Google Drive error 403: Something else");
+    }
 
     #[test]
     fn encodes_and_decodes_urls() {

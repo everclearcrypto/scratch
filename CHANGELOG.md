@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 — 2026-11-27
+
+Google Drive setup fixes.
+
+- Choosing **Google Drive** in Settings → Sync no longer jumps back to *This PC only* while you're filling in the Client ID and secret.
+- Sync errors now say what Google actually objected to and how to fix it, instead of a general "refused access (403)". For example, if Drive access wasn't ticked on Google's sign-in page, or the Drive API is off in the Cloud project the client belongs to.
+- Connecting now checks straight away that Google Drive access was allowed.
+- After **Disconnect**, the Google Drive form stays open so you can connect again in one click.
 ## 0.8.0 — 2026-11-27
 
 In-app updates.
