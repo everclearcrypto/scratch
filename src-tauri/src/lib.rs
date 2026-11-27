@@ -4,6 +4,7 @@ mod datacmd;
 mod db;
 mod files;
 mod fsutil;
+mod system;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -130,6 +131,16 @@ fn expired_trash(state: State<'_, AppState>, days: i64) -> Result<Vec<String>, S
     with_db(&state, |c| db::expired_trash(c, days * 24 * 60 * 60 * 1000, now_ms()))
 }
 
+/// One note's metadata and content (used when another window created it).
+#[tauri::command]
+fn get_note(state: State<'_, AppState>, id: String) -> Result<Option<(db::NoteMeta, String)>, String> {
+    with_db(&state, |c| {
+        let meta = db::load_index(c)?.into_iter().find(|m| m.id == id);
+        let content = db::load_contents(c, &[id.clone()])?.remove(&id);
+        Ok(meta.zip(content))
+    })
+}
+
 /// Open a link from a note in the default browser. Only web and email links.
 #[tauri::command]
 fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
@@ -147,13 +158,30 @@ pub fn run() {
         // Must be first: a second launch focuses the running window instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
                 let _ = w.show();
+                let _ = w.unminimize();
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // Visibility is decided at startup (tray / --hidden), not restored.
+                .with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE)
+                .with_denylist(&[system::CAPTURE])
+                .build(),
+        )
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        system::show_capture(app);
+                    }
+                })
+                .build(),
+        )
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .register_uri_scheme_protocol("att", attachments::protocol)
         .setup(|app| {
@@ -166,6 +194,12 @@ pub fn run() {
             std::fs::create_dir_all(library_dir.join("attachments"))?;
             let conn = db::open(&library_dir.join("notes.db"))?;
             app.manage(AppState { db: Mutex::new(conn), data_dir, library_dir });
+            system::setup_tray(app.handle())?;
+            system::ensure_capture(app.handle())?;
+            // Started by Windows at login with --hidden: stay in the tray.
+            if !std::env::args().any(|a| a == "--hidden") {
+                system::show_main(app.handle());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -186,6 +220,14 @@ pub fn run() {
             search_notes,
             expired_trash,
             open_url,
+            get_note,
+            system::show_main_window,
+            system::open_capture,
+            system::hide_capture,
+            system::hide_main,
+            system::quit_app,
+            system::set_capture_shortcut,
+            system::read_clipboard,
             datacmd::create_backup,
             datacmd::list_backups,
             datacmd::inspect_backup,

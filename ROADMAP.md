@@ -14,10 +14,9 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Phase 4 — Data ownership.** Verified zip backups (manual, automatic with retention, safety backup before restore), restore with rollback, export of all notes as Markdown/text folders, unused-attachment cleanup. Phase 3 leftovers done: download pasted web images on request; copy selections with real images.
 
-## Next
+- **Phase 5 — Windows integration.** Tray icon and menu, global quick-capture window (Ctrl+Shift+Space, configurable), close/minimise to tray, start with Windows (hidden), today's scratchpad, timestamp insertion, new note from / append clipboard.
 
-### Phase 5 — Windows integration
-Tray icon and menu, global quick-capture hotkey (Ctrl+Shift+Space), launch at startup, minimise/close to tray, daily scratchpad, timestamp insertion, compact floating note.
+## Next
 
 ### Phase 6 — Sync
 Google Drive sync between Odin and Bahamut (Stash-style per-device files, HLC merge, conflict copies), attachment sync, device identity, separate Personal/Work libraries with independent sync settings.

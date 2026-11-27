@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { ACCENTS, findFamily, type Mode, type Palette } from '../theme/themes';
 import type { NoteFormat } from '../types';
+import type { DateFormat, TimeFormat } from '../lib/time';
 import { isTauri } from '../lib/platform';
 
 export type ModePref = Mode | 'system';
@@ -35,6 +36,13 @@ export interface Settings {
   backupKeep: number;
   /** null = <data folder>\\backups */
   backupDir: string | null;
+  /** Close button hides to the tray (null = ask the first time). */
+  closeToTray: boolean | null;
+  minimizeToTray: boolean;
+  captureEnabled: boolean;
+  captureShortcut: string;
+  dateFormat: DateFormat;
+  timeFormat: TimeFormat;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -62,6 +70,12 @@ export const DEFAULT_SETTINGS: Settings = {
   backupEveryHours: 24,
   backupKeep: 14,
   backupDir: null,
+  closeToTray: null,
+  minimizeToTray: false,
+  captureEnabled: true,
+  captureShortcut: 'Ctrl+Shift+Space',
+  dateFormat: 'long',
+  timeFormat: '12',
 };
 
 const LOCAL_KEY = 'scratch.settings';
@@ -121,6 +135,9 @@ function persist(s: Settings) {
     if (isTauri) {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('save_settings', { json }).catch((e) => console.error('settings not saved', e));
+      // Let the other window (quick capture) pick up theme changes.
+      const { emit } = await import('@tauri-apps/api/event');
+      await emit('settings-changed').catch(() => {});
     } else {
       try {
         localStorage.setItem(LOCAL_KEY, json);

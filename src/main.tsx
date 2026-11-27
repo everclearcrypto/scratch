@@ -7,14 +7,32 @@ import './styles/chrome.css';
 import './styles/editor.css';
 import './styles/surfaces.css';
 import './styles/library.css';
+import './styles/capture.css';
 import App from './App';
+import { CaptureApp } from './capture/CaptureApp';
 import { initSettings } from './state/settings';
 import { boot } from './persist/boot';
+import { isTauri } from './lib/platform';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
+async function windowLabel(): Promise<string> {
+  if (!isTauri) return new URLSearchParams(location.search).has('capture') ? 'capture' : 'main';
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  return getCurrentWindow().label;
+}
+
 async function start() {
   await initSettings();
+  // The same page serves both windows; the quick-capture window is minimal.
+  if ((await windowLabel()) === 'capture') {
+    root.render(
+      <React.StrictMode>
+        <CaptureApp />
+      </React.StrictMode>,
+    );
+    return;
+  }
   try {
     await boot();
   } catch (e) {

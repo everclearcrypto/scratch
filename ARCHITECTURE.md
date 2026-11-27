@@ -106,6 +106,15 @@ Everything for one library lives under `libraries/<name>/`. Work/personal separa
 
 Verified end-to-end: text typed 1 s before a forced process kill is present after restart (see DEVELOPMENT.md).
 
+## Windows integration (`system.rs`, `persist/system.ts`, `capture/`)
+
+- Two web views share one page: `main` and `capture` (`main.tsx` picks the UI by window label). The capture window is created hidden at startup and reused.
+- The global hotkey (tauri-plugin-global-shortcut) shows the capture window centred on the cursor's monitor. The capture UI writes its note directly through `save_notes`; on Esc/Ctrl+Enter it emits `capture-saved` to `main`, which fetches the note (`get_note`) and opens it as a tab. Settings changes are broadcast with `settings-changed`.
+- Tray actions are forwarded to `main` as `tray-action` events. *Exit* emits `app-quit`; `main` flushes and calls `quit_app`; Rust force-exits after 4 s regardless.
+- Close button: `closeToTray` = true (hide), false (quit), null (ask once). The main window starts hidden and is shown in `setup` unless launched with `--hidden` (autostart). Window-state does not restore visibility.
+- Clipboard for tray actions is read natively (tauri-plugin-clipboard-manager); pictures are PNG-encoded and stored as attachments.
+- Daily notes: `kv` key `daily:YYYY-MM-DD` → note id.
+
 ## Security
 
 - Strict CSP: scripts and styles only from the app; images only from the app, `data:`/`blob:` and the attachment scheme. Remote images in pasted HTML become links instead of being fetched.

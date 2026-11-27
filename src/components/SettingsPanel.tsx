@@ -7,6 +7,7 @@ import { backend } from '../persist/backend';
 import { openFiles } from '../lib/actions';
 import { useUi } from './uiStore';
 import { BackupSection, CleanupSection, ExportSection } from './DataSections';
+import { SystemSection } from './SystemSection';
 
 function Thumb({ p }: { p: Palette }) {
   return (
@@ -62,7 +63,7 @@ function SurfaceRow({ label, value, onChange }: { label: string; value: SurfaceS
   );
 }
 
-type Section = 'appearance' | 'layout' | 'editor' | 'data';
+type Section = 'appearance' | 'layout' | 'editor' | 'system' | 'data';
 
 export function SettingsPanel() {
   const open = useUi((s) => s.settingsOpen);
@@ -99,7 +100,7 @@ export function SettingsPanel() {
           </button>
         </div>
         <nav className="drawer-tabs">
-          {(['appearance', 'layout', 'editor', 'data'] as Section[]).map((id) => (
+          {(['appearance', 'layout', 'editor', 'system', 'data'] as Section[]).map((id) => (
             <button key={id} className={section === id ? 'on' : ''} onClick={() => setSection(id)}>
               {id[0].toUpperCase() + id.slice(1)}
             </button>
@@ -225,6 +226,8 @@ export function SettingsPanel() {
               </div>
             </>
           )}
+
+          {section === 'system' && <SystemSection />}
 
           {section === 'data' && (
             <>

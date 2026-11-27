@@ -171,5 +171,9 @@ export function plainFind(view: EditorView) {
       return before;
     },
     focus: () => view.focus(),
+    insertText: (text: string) => {
+      view.dispatch(view.state.replaceSelection(text));
+      view.focus();
+    },
   };
 }

@@ -38,6 +38,8 @@ export interface FindTarget {
   replaceOne: (replacement: string) => FindStats;
   replaceAll: (replacement: string) => number;
   focus: () => void;
+  /** Insert plain text at the cursor. */
+  insertText: (text: string) => void;
 }
 
 const findTargets = new Map<string, FindTarget>();

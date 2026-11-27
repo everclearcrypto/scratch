@@ -4,9 +4,12 @@ import type { Editor } from '@tiptap/core';
 import {
   Bold, ChevronDown, Code, Highlighter, Image as ImageIcon, Italic, Link2, List, ListChecks, ListOrdered,
   Minus, Quote, SquareCode, Strikethrough, Table, Underline, Baseline, Redo2, Undo2, History, Paperclip, Search,
-  BetweenHorizontalStart, BetweenHorizontalEnd, BetweenVerticalStart, BetweenVerticalEnd, Rows3, Columns3, Trash2, PanelTop,
+  Clock, BetweenHorizontalStart, BetweenHorizontalEnd, BetweenVerticalStart, BetweenVerticalEnd, Rows3, Columns3, Trash2, PanelTop,
 } from 'lucide-react';
 import { attachFiles } from '../lib/actions';
+import { insertTimestamp } from '../lib/daily';
+import { timestamp } from '../lib/time';
+import { useSettings } from '../state/settings';
 import { NoteTypeSwitch } from './PlainToolbar';
 import { useUi } from './uiStore';
 import { useStore } from '../state/store';
@@ -50,7 +53,7 @@ function Popover({ anchor, onClose, children }: { anchor: DOMRect; onClose: () =
   );
 }
 
-type Pop = { kind: 'block' | 'color' | 'link'; rect: DOMRect } | null;
+type Pop = { kind: 'block' | 'color' | 'link' | 'time'; rect: DOMRect } | null;
 
 export function Toolbar({ editor }: { editor: Editor }) {
   const [pop, setPop] = useState<Pop>(null);
@@ -114,6 +117,9 @@ export function Toolbar({ editor }: { editor: Editor }) {
       <Btn title="Insert table" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={I} /></Btn>
       <Btn title="Divider" onClick={() => c().setHorizontalRule().run()}><Minus size={I} /></Btn>
       <Btn title="Attach files" onClick={() => void attachFiles()}><Paperclip size={I} /></Btn>
+      <button className="tb-btn" title="Insert date or time (Alt+Shift+D / Alt+Shift+T)" onMouseDown={(e) => e.preventDefault()} onClick={open('time')}>
+        <Clock size={I} />
+      </button>
       {st.table && (
         <>
           <span className="tb-sep" />
@@ -208,6 +214,17 @@ export function Toolbar({ editor }: { editor: Editor }) {
               />
             ))}
           </div>
+        </Popover>
+      )}
+
+      {pop?.kind === 'time' && (
+        <Popover anchor={pop.rect} onClose={() => setPop(null)}>
+          {(['date', 'time', 'both'] as const).map((k) => (
+            <button key={k} className="pv-item pv-time" onMouseDown={(e) => e.preventDefault()} onClick={() => { insertTimestamp(k); setPop(null); }}>
+              <span>{k === 'date' ? 'Date' : k === 'time' ? 'Time' : 'Date & time'}</span>
+              <small>{timestamp(k, new Date(), useSettings.getState().dateFormat, useSettings.getState().timeFormat)}</small>
+            </button>
+          ))}
         </Popover>
       )}
 

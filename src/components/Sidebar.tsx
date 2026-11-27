@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Archive, Clock, Inbox, Library, Pin, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
+import { Archive, CalendarDays, Clock, Inbox, Library, Pin, Search, Tag, Trash2, X, HardDrive } from 'lucide-react';
+import { openDaily } from '../lib/daily';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
 import { useMenu } from './ContextMenu';
@@ -150,6 +151,10 @@ export function Sidebar() {
             <Search size={14} />
           </button>
         </div>
+        <button className="nav-row today" title="Today's scratchpad (Ctrl+Shift+D)" onClick={() => void openDaily()}>
+          <CalendarDays size={15} />
+          <span>Today</span>
+        </button>
         {NAV.map(({ view: v, icon: Icon, label, hint }) => (
           <button key={v} className={`nav-row${view === v ? ' active' : ''}`} title={hint} onClick={() => setView(view === v ? null : v)}>
             <Icon size={15} />

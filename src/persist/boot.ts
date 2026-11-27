@@ -4,7 +4,8 @@ import { isTauri, nativeWindow } from '../lib/platform';
 import { useSettings } from '../state/settings';
 import type { Note } from '../types';
 import { backend, type NoteRow } from './backend';
-import { flushAll, startAutosave, useSaveStatus } from './autosave';
+import { flushAll, startAutosave } from './autosave';
+import { startSystem } from './system';
 import { startBackups } from './backups';
 
 function rowToNote(r: NoteRow, content: string | undefined): Note {
@@ -71,18 +72,8 @@ export async function boot() {
     if (expired.length) useStore.getState().deleteForever(expired);
   }
 
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
-  // The window closes once this resolves, so every pending edit is on disk first.
-  // If the final save fails, stay open and say so; a second close quits anyway.
-  let warnedUnsaved = false;
-  await getCurrentWindow().onCloseRequested(async (event) => {
-    await flushAll();
-    if (useSaveStatus.getState().state === 'error' && !warnedUnsaved) {
-      warnedUnsaved = true;
-      event.preventDefault();
-      useStore.getState().showToast("Your latest changes couldn't be saved. Close again to quit anyway.", 'error');
-    }
-  });
+  // Close / tray / quick capture / quit handling (flushes saves before closing).
+  await startSystem();
   window.addEventListener('blur', () => void flushAll());
 }
 

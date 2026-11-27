@@ -44,6 +44,8 @@ node scripts/e2e.mjs verify # checks note, image, last-second edit, recently clo
 
 `scripts/e2e-crash.mjs type` then `Stop-Process -Name scratch -Force`, relaunch, `scripts/e2e-crash.mjs check` verifies crash recovery.
 
+Other suites, same pattern: `e2e-library.mjs run|verify`, `e2e-editing.mjs run|verify`, `e2e-data.mjs <emptyExportDir>`, `e2e-system.mjs run|verify` (uses `press-hotkey.ps1` to press Ctrl+Shift+Space at the OS level; overwrites the clipboard; only toggles Start-with-Windows if it is currently off). The quick-capture window is a second web view (label `capture`) and shows up as its own page on the debug port.
+
 `scripts/shot.mjs` takes design screenshots of `npm run dev` with Edge (`SHOTS` env var lists views/settings).
 
 ## Conventions

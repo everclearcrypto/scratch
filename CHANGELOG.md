@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-11-26
+
+Windows integration.
+
+- **Quick capture**: press **Ctrl+Shift+Space** anywhere (even in a game) for a small always-on-top note on the monitor your mouse is on. Type or paste (screenshots too); it saves as you go. **Esc** saves and returns you to what you were doing, and the note appears as a tab in Scratch; **Ctrl+Enter** opens it in Scratch. Empty captures leave nothing behind. The window is pre-loaded so it appears instantly.
+- **Tray icon**: Open, New note, Quick capture, New note from clipboard, Append clipboard to today's note, Today's scratchpad, Reopen last closed, Settings, Exit. Left-click opens Scratch.
+- **Close / minimise to tray**: the first time you close the window Scratch asks whether to keep running in the tray (needed for the hotkey) or quit; change it later in Settings → System. Exit from the tray saves everything first.
+- **Start with Windows** (starts quietly in the tray).
+- **Today's scratchpad** (Ctrl+Shift+D, sidebar *Today*, tray): one note per day with the date as its heading, tagged *Daily*; only created when you ask for it.
+- **Timestamps**: Alt+Shift+D inserts the date, Alt+Shift+T the time, or use the clock in the toolbar; formats are configurable (November 26, 2026 · 2026-11-26 · 11/26/2026 · Thu, Nov 26; 2:34 PM or 14:34).
+- **New note from clipboard** and **Append clipboard to today's note** (text or a copied picture), read natively so they work from the tray.
+- Settings → System: shortcut recorder, enable/disable the hotkey, try it, startup, close and minimise behaviour, timestamp formats.
+- Second launch focuses the running Scratch (as before), now including when it's hidden in the tray.
+
 ## 0.4.0 — 2026-11-26
 
 Backups and data ownership.

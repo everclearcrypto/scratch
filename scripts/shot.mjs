@@ -19,8 +19,8 @@ for (const s of shots) {
   await page.addInitScript((appearance) => {
     if (appearance) localStorage.setItem('scratch.settings', JSON.stringify(appearance));
   }, s.appearance ?? null);
-  await page.goto('http://localhost:1420/');
-  await page.waitForSelector('.app');
+  await page.goto('http://localhost:1420/' + (s.query ?? ''));
+  await page.waitForSelector(s.wait ?? '.app');
   await page.waitForTimeout(400);
   for (const step of s.steps ?? []) {
     if (step.click) await page.click(step.click, step.button ? { button: step.button } : undefined);

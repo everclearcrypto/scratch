@@ -1,0 +1,10 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.connectOverCDP('http://127.0.0.1:9223');
+const pages = b.contexts()[0].pages();
+const labels = await Promise.all(pages.map((p) => p.evaluate(() => window.__TAURI_INTERNALS__.metadata.currentWindow.label)));
+const main = pages[labels.indexOf('main')];
+const vis = await main.evaluate(() => Promise.all(['main', 'capture'].map((label) => window.__TAURI_INTERNALS__.invoke('plugin:window|is_visible', { label }))));
+const welcome = await main.textContent('.empty h1').catch(() => null);
+console.log(JSON.stringify({ windows: labels, mainVisible: vis[0], captureVisible: vis[1], welcome }));
+await main.evaluate(() => window.__TAURI_INTERNALS__.invoke('quit_app')).catch(() => {});
+await b.close().catch(() => {});

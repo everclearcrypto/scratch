@@ -1,4 +1,5 @@
-import { FileType2, History, Search, StickyNote } from 'lucide-react';
+import { Clock, FileType2, History, Search, StickyNote } from 'lucide-react';
+import { insertTimestamp } from '../lib/daily';
 import { useStore } from '../state/store';
 import { SYNTAXES } from '../editor/codemirror';
 import { requestConvert } from '../lib/actions';
@@ -39,6 +40,9 @@ export function PlainToolbar({ id }: { id: string }) {
       </select>
       <span className="tb-hint">Monospace · nothing gets formatted</span>
       <span className="grow" />
+      <button className="tb-btn" title="Insert date & time (Alt+Shift+D date, Alt+Shift+T time)" onClick={() => insertTimestamp('both')}>
+        <Clock size={16} />
+      </button>
       <button className="tb-btn" title="Find & replace (Ctrl+F)" onClick={() => useUi.getState().openFind('find')}>
         <Search size={16} />
       </button>

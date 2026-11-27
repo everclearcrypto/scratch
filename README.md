@@ -14,6 +14,8 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
 - Library with tags, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
+- Backups (automatic, verified), restore, and export of everything as plain files.
+- Quick capture from anywhere (Ctrl+Shift+Space), tray icon, start with Windows, today's scratchpad, timestamps.
 - Save a copy of any note as `.txt`, `.md` (images saved next to it) or a self-contained `.html` page.
 - Open `.txt` / `.md` files as notes; one-click import of your open Notepad++ tabs.
 - Nine themes in dark and light, accent gradients, gradient or plain sidebar / title bar / status bar, pure-black mode.
@@ -46,6 +48,9 @@ Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1…9 | Switch notes |
 | Ctrl+P | Jump to any note by title or text |
 | Ctrl+O | Open .txt / .md files as notes |
+| Ctrl+Shift+Space (anywhere) | Quick capture |
+| Ctrl+Shift+D | Today's scratchpad |
+| Alt+Shift+D / Alt+Shift+T | Insert date / time |
 | Ctrl+F / Ctrl+H | Find / Find & replace in the note |
 | Ctrl+click a link | Open it in the browser |
 | Ctrl+S | Save to Library (title & tags) |

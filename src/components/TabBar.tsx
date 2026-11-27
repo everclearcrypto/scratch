@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, FileType2, Pin, Plus, StickyNote, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ClipboardPaste, FileType2, Pin, Plus, StickyNote, X } from 'lucide-react';
+import { newNoteFromClipboard, openDaily } from '../lib/daily';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
 import { useMenu } from './ContextMenu';
@@ -104,6 +105,9 @@ export function NewNoteButton({ compact }: { compact?: boolean }) {
           showMenu(r.left - 150, r.bottom + 6, [
             { label: 'Rich text note', icon: <StickyNote size={15} />, shortcut: 'Ctrl+N', onSelect: () => newNote('rich') },
             { label: 'Plain text note', icon: <FileType2 size={15} />, shortcut: 'Ctrl+Shift+N', onSelect: () => newNote('plain') },
+            { kind: 'sep' },
+            { label: 'Note from clipboard', icon: <ClipboardPaste size={15} />, onSelect: () => void newNoteFromClipboard() },
+            { label: "Today's scratchpad", icon: <CalendarDays size={15} />, shortcut: 'Ctrl+Shift+D', onSelect: () => void openDaily() },
           ]);
         }}
       >

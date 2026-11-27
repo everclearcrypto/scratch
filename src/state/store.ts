@@ -57,6 +57,8 @@ export interface AppState extends Workspace {
   deleteForever: (ids: string[]) => void;
   replaceContent: (id: string, format: NoteFormat, content: string, plain: string) => void;
   setTagColors: (colors: Record<string, TabColor | null>) => void;
+  /** Add a note created elsewhere (quick capture window) and open its tab. */
+  insertNote: (note: Note, activate: boolean) => void;
   renameTagLocal: (from: string, to: string) => void;
   deleteTagLocal: (name: string) => void;
 }
@@ -410,6 +412,12 @@ export const useStore = create<AppState>((set, get) => ({
     patch(id, { ...parsed, plain: parsed.format === 'plain' ? parsed.plain : plain, loaded: true, updatedAt: Date.now() });
   },
   setTagColors: (colors) => set({ tagColors: colors }),
+  insertNote: (note, activate) =>
+    set((s) => ({
+      notes: { ...s.notes, [note.id]: note },
+      openIds: s.openIds.includes(note.id) ? s.openIds : [...s.openIds, note.id],
+      activeId: activate || !s.activeId ? note.id : s.activeId,
+    })),
   renameTagLocal: (from, to) =>
     set((s) => {
       const notes = { ...s.notes };

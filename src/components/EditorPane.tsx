@@ -198,6 +198,7 @@ export function EditorPane({ noteId, active }: { noteId: string; active: boolean
         replaceOne: (r) => richFind.replaceOne(editor.view, r),
         replaceAll: (r) => richFind.replaceAll(editor.view, r),
         focus: () => editor.commands.focus(),
+        insertText: (text) => editor.chain().focus().insertContent(text).run(),
       },
     );
     return () => {

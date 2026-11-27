@@ -14,6 +14,7 @@ import { SaveDialog } from './components/SaveDialog';
 import { VersionHistory } from './components/VersionHistory';
 import { useUi } from './components/uiStore';
 import { ConfirmDialog, Lightbox } from './components/Overlays';
+import { insertTimestamp, openDaily } from './lib/daily';
 
 function useGlobalShortcuts() {
   useEffect(() => {
@@ -38,6 +39,9 @@ function useGlobalShortcuts() {
       } else if (ctrl && e.key === 'Tab') s.cycle(e.shiftKey ? -1 : 1);
       else if (ctrl && !e.shiftKey && k === 'p') s.setSwitcher(!s.switcherOpen);
       else if (ctrl && e.shiftKey && k === 'f') ui.setView(ui.view === 'search' ? null : 'search');
+      else if (ctrl && e.shiftKey && k === 'd') void openDaily();
+      else if (e.altKey && e.shiftKey && !ctrl && (e.code === 'KeyD' || e.code === 'KeyT') && !ui.view && !dialogOpen)
+        insertTimestamp(e.code === 'KeyD' ? 'date' : 'time');
       else if (ctrl && !e.shiftKey && (k === 'f' || k === 'h') && s.activeId && !ui.view && !dialogOpen)
         ui.openFind(k === 'h' ? 'replace' : 'find', window.getSelection()?.toString() ?? '');
       else if (ctrl && !e.shiftKey && k === 'o') void openFiles();
