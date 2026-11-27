@@ -1530,7 +1530,7 @@ code.path {
 /* Note actions: Archive · Trash · Close. Archive and Trash appear on hover,
    over the end of the title (which fades), so nothing changes width. */
 .tab {
-  min-width: 140px;
+  min-width: 170px;
   max-width: 250px;
   padding-right: 30px;
 }
@@ -1570,12 +1570,18 @@ code.path {
 .row:hover .na-close {
   opacity: 1;
 }
+/* Archive and Trash wait a moment before appearing (and can't be clicked until
+   then), so a quick click on a tab always lands on the tab. */
 .na-quick {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms, visibility 0s linear 120ms;
 }
 .tab:hover .na-quick,
 .row:hover .na-quick {
-  display: grid;
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 120ms 400ms, visibility 0s linear 400ms;
 }
 .na-btn:hover {
   background: var(--press);
@@ -1588,13 +1594,23 @@ code.path {
   margin-right: 4px;
   color: var(--faint);
 }
+/* The title fades under them in step (the fade sits past the end until then). */
+.tab:has(.na-quick) .tab-title,
+.row:has(.na-quick) .row-title {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 58px), transparent calc(100% - 42px));
+  mask-size: calc(100% + 60px) 100%;
+  mask-repeat: no-repeat;
+  transition: mask-size 120ms;
+}
 .tab:hover:has(.na-quick) .tab-title,
 .row:hover:has(.na-quick) .row-title {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 58px), transparent calc(100% - 42px));
+  mask-size: 100% 100%;
+  transition: mask-size 120ms 400ms;
 }
 .tab.dragging .na-quick,
 .row.dragging .na-quick {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
 }
 
 /* Settings → Layout → "Counts in the sidebar" off */

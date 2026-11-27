@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2 — 2026-11-27
+
+- **No more accidental archiving**: Archive and Trash on tabs and sidebar notes now appear after you rest the mouse there for a moment, and can't be clicked before that. A quick click always opens the tab.
+- Tabs with short titles are wider (at least 170 px), so the title stays visible and clickable next to those buttons.
 ## 0.10.1 — 2026-11-27
 
 - **Coloured notes in the sidebar** can now be tinted like the tabs: Settings → Layout → Note colours → Sidebar: **Tinted** or **Icon only** (the previous look, still the default). Tabs keep their own choice.
