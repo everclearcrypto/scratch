@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FILTER, describeFilter, filterNotes, tagMatches } from './collections';
+import { EMPTY_FILTER, describeFilter, filterNotes, tagMatches, upgradeFilter } from './collections';
 import type { Note } from '../types';
 
 const now = 1_000 * 86_400_000;
@@ -28,12 +28,22 @@ describe('smart collection filters', () => {
 
   it('AND / OR tag filters', () => {
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV', 'Reference'] }, now))).toEqual(['Dyes']);
-    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['Reference', 'FFXIV'], tagMode: 'or' }, now))).toEqual(['Dyes', 'Raid plan']);
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['Reference', 'FFXIV'], tagMode: 'or' }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea']);
   });
 
-  it('scope, recency, type, images, untagged and text', () => {
-    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV'], scope: 'all' }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea']);
-    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, days: 7 }, now))).toEqual(['Dyes', 'Groceries']);
+  it('shows every note by default, tagged or not, saved or not (never archived)', () => {
+    expect(titles(filterNotes(notes, EMPTY_FILTER, now))).toEqual(['Dyes', 'Raid plan', 'Groceries', 'Scratch idea']);
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV'] }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea']);
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV'], scope: 'saved' }, now))).toEqual(['Dyes', 'Raid plan']);
+  });
+
+  it('reads collections saved by older versions as all notes', () => {
+    expect(upgradeFilter({ ...EMPTY_FILTER, tags: ['FFXIV'], scope: 'library' }).scope).toBe('all');
+    expect(upgradeFilter({ ...EMPTY_FILTER, scope: 'saved' }).scope).toBe('saved');
+  });
+
+  it('recency, type, images, untagged and text', () => {
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, days: 7 }, now))).toEqual(['Dyes', 'Groceries', 'Scratch idea']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, kind: 'plain' }, now))).toEqual(['Groceries']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, imagesOnly: true }, now))).toEqual(['Dyes']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, untagged: true }, now))).toEqual(['Groceries']);
@@ -42,6 +52,7 @@ describe('smart collection filters', () => {
 
   it('describes itself in plain language', () => {
     expect(describeFilter({ ...EMPTY_FILTER, tags: ['FFXIV', 'Reference'], days: 7 })).toBe('FFXIV + Reference · last 7 days');
-    expect(describeFilter(EMPTY_FILTER)).toBe('All library notes');
+    expect(describeFilter(EMPTY_FILTER)).toBe('All notes');
+    expect(describeFilter({ ...EMPTY_FILTER, scope: 'saved' })).toBe('saved to Library only');
   });
 });

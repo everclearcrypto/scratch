@@ -1,6 +1,6 @@
 [package]
 name = "scratch"
-version = "0.10.3"
+version = "0.10.4"
 description = "Scratch: a fast, local-first scratchpad"
 authors = []
 edition = "2024"

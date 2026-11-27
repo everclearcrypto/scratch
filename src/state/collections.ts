@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { isTauri } from '../lib/platform';
 import { backend } from '../persist/backend';
 import { newId } from '../lib/notes';
-import type { NoteFilter, SmartCollection } from '../lib/collections';
+import { upgradeFilter, type NoteFilter, type SmartCollection } from '../lib/collections';
 
 // Smart Collections: saved Library filters, stored per library (kv "collections").
 
@@ -17,7 +17,8 @@ export async function loadCollections() {
   if (!isTauri) return;
   try {
     const raw = await backend.getKv('collections');
-    useCollections.setState({ list: raw ? JSON.parse(raw) : [] });
+    const list: SmartCollection[] = raw ? JSON.parse(raw) : [];
+    useCollections.setState({ list: list.map((c) => ({ ...c, filter: upgradeFilter(c.filter) })) });
   } catch {
     useCollections.setState({ list: [] });
   }

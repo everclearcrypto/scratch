@@ -11,11 +11,12 @@ export interface NoteFilter {
   untagged: boolean;
   /** Edited within this many days (0 = any time). */
   days: number;
-  /** 'library' = saved notes; 'all' = saved notes and scratchpads. */
-  scope: 'library' | 'all';
+  /** 'all' = every note (open, closed, saved or not); 'saved' = only notes saved to the Library.
+   *  Older collections said 'library' for what was then the default: read as 'all'. */
+  scope: 'saved' | 'all';
 }
 
-export const EMPTY_FILTER: NoteFilter = { text: '', tags: [], tagMode: 'and', kind: 'all', imagesOnly: false, untagged: false, days: 0, scope: 'library' };
+export const EMPTY_FILTER: NoteFilter = { text: '', tags: [], tagMode: 'and', kind: 'all', imagesOnly: false, untagged: false, days: 0, scope: 'all' };
 
 export interface SmartCollection {
   id: string;
@@ -31,7 +32,7 @@ export function tagMatches(noteTag: string, wanted: string): boolean {
 }
 
 export function isFilterActive(f: NoteFilter): boolean {
-  return !!(f.text.trim() || f.tags.length || f.kind !== 'all' || f.imagesOnly || f.untagged || f.days || f.scope !== 'library');
+  return !!(f.text.trim() || f.tags.length || f.kind !== 'all' || f.imagesOnly || f.untagged || f.days || f.scope === 'saved');
 }
 
 /** Notes selected by a filter, from all notes (status scope applied here). */
@@ -39,7 +40,7 @@ export function filterNotes(notes: Note[], f: NoteFilter, now = Date.now()): Not
   const needle = f.text.trim().toLowerCase();
   const since = f.days ? now - f.days * 86_400_000 : 0;
   return notes.filter((n) => {
-    if (f.scope === 'library' ? n.status !== 'library' : n.status !== 'library' && n.status !== 'scratch') return false;
+    if (f.scope === 'saved' ? n.status !== 'library' : n.status !== 'library' && n.status !== 'scratch') return false;
     if (n.conflictOf) return false;
     if (since && n.updatedAt < since) return false;
     if (f.kind !== 'all' && n.format !== f.kind) return false;
@@ -63,6 +64,12 @@ export function describeFilter(f: NoteFilter): string {
   if (f.kind !== 'all') parts.push(f.kind === 'rich' ? 'rich text' : 'plain text');
   if (f.imagesOnly) parts.push('with images');
   if (f.days) parts.push(f.days === 1 ? 'last 24 hours' : `last ${f.days} days`);
-  if (f.scope === 'all') parts.push('incl. scratchpads');
-  return parts.join(' · ') || 'All library notes';
+  if (f.scope === 'saved') parts.push('saved to Library only');
+  return parts.join(' · ') || 'All notes';
+}
+
+/** Filters saved by older versions: 'library' was the default then and meant
+ *  "saved notes only", which hid everything for people who never press Ctrl+S. */
+export function upgradeFilter(f: NoteFilter | (Omit<NoteFilter, 'scope'> & { scope?: string })): NoteFilter {
+  return { ...EMPTY_FILTER, ...f, scope: f.scope === 'saved' ? 'saved' : 'all' } as NoteFilter;
 }

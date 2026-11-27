@@ -16,9 +16,9 @@ import { useUi, type BrowserView } from './uiStore';
 
 const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string }> = {
   inbox: { title: 'Inbox', icon: <Inbox size={18} />, empty: 'Scratchpads you close without saving land here, so nothing is ever lost.' },
-  library: { title: 'Library', icon: <Library size={18} />, empty: 'Press Ctrl+S in a note to save it to your Library.' },
+  library: { title: 'Library', icon: <Library size={18} />, empty: 'No notes match. Archived notes are in the Archive.' },
   recent: { title: 'Recently closed', icon: <Clock size={18} />, empty: 'Notes you close show up here. Ctrl+Shift+T reopens the last one.' },
-  tags: { title: 'Tags', icon: <TagsIcon size={18} />, empty: 'Add tags when saving a note to the Library.' },
+  tags: { title: 'Tags', icon: <TagsIcon size={18} />, empty: 'No tags yet. Add them with the tag button in a note’s toolbar.' },
   archive: { title: 'Archive', icon: <Archive size={18} />, empty: 'Archived notes are out of the way but still searchable and restorable.' },
   trash: { title: 'Trash', icon: <Trash2 size={18} />, empty: 'Trash is empty.' },
   search: { title: 'Search', icon: <Search size={18} />, empty: 'Type to search every note: titles, text and tags.' },
@@ -195,7 +195,7 @@ export function Browser() {
   const [imagesOnly, setImagesOnly] = useState(false);
   const [untagged, setUntagged] = useState(false);
   const [days, setDays] = useState(0);
-  const [scope, setScope] = useState<'library' | 'all'>('library');
+  const [scope, setScope] = useState<'saved' | 'all'>('all');
   const collections = useCollections((c) => c.list);
   const [withArchived, setWithArchived] = useState(true);
   const [withTrash, setWithTrash] = useState(false);
@@ -417,9 +417,9 @@ export function Browser() {
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
           </select>
-          <select value={scope} onChange={(e) => setScope(e.target.value as 'library' | 'all')} title="Which notes">
-            <option value="library">Library</option>
-            <option value="all">Library + scratchpads</option>
+          <select value={scope} onChange={(e) => setScope(e.target.value as 'saved' | 'all')} title="Which notes">
+            <option value="all">All notes</option>
+            <option value="saved">Saved to Library only</option>
           </select>
           {view === 'library' && isFilterActive(currentFilter) && (
             <button

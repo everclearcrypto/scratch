@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.4 — 2026-11-27
+
+- **Fixed: the Library and tags showed nothing** unless a note had been saved with Ctrl+S, so tags added from the toolbar seemed to do nothing. The Library now lists **all your notes** (open or closed, tagged or not), and clicking a tag shows every note with it. Only Archive and Trash stay separate. To see just notes saved to the Library, pick *Saved to Library only* in the Library's filter.
+- Smart collections saved earlier now include all notes too.
+
 ## 0.10.3 — 2026-11-27
 
 - **What's new** inside Scratch: the full list of changes, newest first, with your installed version marked. Open it from Settings → System → Updates → **What's new in Scratch**, or type *What's new* in the command palette. It's built into the app, so it works offline.

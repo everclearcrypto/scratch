@@ -70,7 +70,7 @@ function Row({ id }: { id: string }) {
 
 const NAV: { view: BrowserView; icon: typeof Inbox; label: string; hint: string }[] = [
   { view: 'inbox', icon: Inbox, label: 'Inbox', hint: 'Closed scratchpads you never saved' },
-  { view: 'library', icon: Library, label: 'Library', hint: 'Notes you saved (Ctrl+S)' },
+  { view: 'library', icon: Library, label: 'Library', hint: 'All your notes (not archived or in the Trash)' },
   { view: 'recent', icon: Clock, label: 'Recently closed', hint: 'Ctrl+Shift+T reopens the last one' },
   { view: 'tags', icon: Tag, label: 'Tags', hint: 'Browse and manage tags' },
   { view: 'archive', icon: Archive, label: 'Archive', hint: 'Out of the way, still searchable' },
@@ -87,7 +87,8 @@ function useCounts(): Record<BrowserView, number> {
     const tags = new Set<string>();
     for (const n of Object.values(notes)) {
       if (n.status === 'scratch' && !open.has(n.id)) c.inbox++;
-      else if (n.status === 'library') c.library++;
+      // The Library lists every note that isn't archived or in the Trash.
+      if ((n.status === 'library' || n.status === 'scratch') && !n.conflictOf) c.library++;
       else if (n.status === 'archived') c.archive++;
       else if (n.status === 'trashed') c.trash++;
       if (n.status !== 'trashed') n.tags.forEach((t) => tags.add(t.toLowerCase()));
