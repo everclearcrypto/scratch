@@ -10,6 +10,8 @@ import { isTauri } from './platform';
 import { buildExport, draftFromText, markdownToDoc } from './exporters';
 import { docToText, textToDoc } from './convert';
 import { hasImage } from './notes';
+import { openNoteLink } from './noteLinks';
+import { NOTE_LINK_SCHEME } from './noteLinkSyntax';
 
 const toast = (text: string, tone?: 'error') => useStore.getState().showToast(text, tone);
 const desktopOnly = (what: string) => toast(`${what} works in the desktop app`);
@@ -48,6 +50,7 @@ export async function openFiles() {
 
 export async function openLink(href: string) {
   if (!href) return;
+  if (href.toLowerCase().startsWith(`${NOTE_LINK_SCHEME}:`)) return openNoteLink(href);
   if (!isTauri) return void window.open(href, '_blank', 'noopener');
   await import('@tauri-apps/api/core')
     .then((c) => c.invoke('open_url', { url: href }))
@@ -90,7 +93,7 @@ export async function convertNote(id: string, to: 'rich' | 'plain', opts: { mark
     await backend.snapshotNote(id, 'before-convert').catch(() => null);
   }
   if (to === 'plain') {
-    const text = docToText(n.rich);
+    const text = docToText(n.rich, true);
     s.replaceContent(id, 'plain', text, text);
   } else {
     const doc = opts.markdown ? markdownToDoc(n.plain) : textToDoc(n.plain);

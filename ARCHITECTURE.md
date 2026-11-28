@@ -32,7 +32,7 @@ src-tauri/src/
 
 ## Data model
 
-A note's **status** (`scratch`, `library`, `archived`, `trashed`) is independent of whether it is **open**. Closing a tab only removes it from the workspace; an untouched, empty scratchpad is the only thing discarded on close.
+A note's **status** (`scratch`, `library`, `archived`, `trashed`) is independent of whether it is **open**. Closing an individual tab discards only untouched, empty scratchpads. Closing a group keeps all its notes and stores its previous tab order in the per-PC workspace.
 
 ### Database (`notes.db`, schema version in `PRAGMA user_version`)
 
@@ -77,6 +77,8 @@ Schema 3 adds `notes.syntax` (plain-text syntax mode: `markdown`, `json`, `javas
 
 Schema 6 adds sidebar groups: `notes.group_id` (in the `style` sync group, so membership travels with the note) and `note_groups(id, name, color, created_at, deleted, hlc)`. Group rows are never removed: Ungroup sets `deleted = 1` with a new clock so the delete reaches other PCs; saving an unchanged group keeps its clock, so a sync result written back doesn't bounce. Where groups and dividers sit in the Open list, and which are folded, are per-PC workspace state (`kv.workspace`: `layout`, `dividers`, `collapsed`). `src/lib/arrange.ts` keeps the layout and tab order consistent after every store change (a group's tabs always sit together; pinned notes come first and outside groups) and turns drags into moves (`applyDrop`).
 
+Schema 7 adds an attachment filename column to full-text search and `note_links`, indexed by `scratch-note://<library>/<note-id>`. These indexes derive from the current note content during save, sync and migration. Deleting a source removes its index entries. Deleting a target leaves references in the source text. Capture append saves the destination, moves the original scratchpad to Trash and records its ID in `capture_appends` in the same transaction so retrying the request is safe.
+
 Schema 5 adds `notes.line_numbers` (NULL follows Settings → Editor for the note's kind, 0 off, 1 on). It belongs to the `style` sync group with pin and colour, and is left out of sync files when NULL. Rich notes are numbered with CSS counters (`.prose.numbered` in `editor.css`): one row per paragraph, heading, list item, quote line, code block, table or rule.
 
 ### Library boundary
@@ -114,7 +116,7 @@ Verified end-to-end: text typed 1 s before a forced process kill is present afte
 
 - Two web views share one page: `main` and `capture` (`main.tsx` picks the UI by window label). The capture window is created hidden at startup and reused.
 - The global hotkey (tauri-plugin-global-shortcut) shows the capture window centred on the cursor's monitor. The capture UI writes its note directly through `save_notes`; on Esc/Ctrl+Enter it emits `capture-saved` to `main`, which fetches the note (`get_note`) and opens it as a tab. Settings changes are broadcast with `settings-changed`.
-- Tray actions are forwarded to `main` as `tray-action` events. *Exit* emits `app-quit`; `main` flushes and calls `quit_app`; Rust force-exits after 4 s regardless.
+- Tray actions are forwarded to `main` as `tray-action` events. *Exit* emits `app-quit`. The main window calls `quit_app` after both windows confirm their pending saves. If a save fails, Scratch stays open and shows an error.
 - Close button: `closeToTray` = true (hide), false (quit), null (ask once). The main window starts hidden and is shown in `setup` unless launched with `--hidden` (autostart). Window-state does not restore visibility.
 - Clipboard for tray actions is read natively (tauri-plugin-clipboard-manager); pictures are PNG-encoded and stored as attachments.
 - Daily notes: `kv` key `daily:YYYY-MM-DD` → note id.

@@ -16,6 +16,7 @@ import { Toolbar } from './Toolbar';
 import { Logo } from './Logo';
 import { useUi } from './uiStore';
 import { Browser } from './Browser';
+import { GroupsPage } from './GroupsPage';
 import { NoteTags } from './NoteTags';
 import { PlainToolbar } from './PlainToolbar';
 import { FindBar } from './FindBar';
@@ -93,7 +94,7 @@ function SplitCard({ note, hidden }: { note: Note; hidden: boolean }) {
 
 export function Workspace() {
   const openIds = useStore((s) => s.openIds);
-  const hasGroups = useStore((s) => Object.keys(s.groups).length > 0);
+  const hasGroups = useStore((s) => Object.keys(s.groups).some((id) => !s.closedGroups[id]));
   const activeId = useStore((s) => s.activeId);
   const activeNote = useStore((s) => (s.activeId ? s.notes[s.activeId] : undefined));
   const meta = useStore((s) => s.openIds.map((id) => `${s.notes[id]?.format ?? 'rich'}:${s.notes[id]?.loaded ? 1 : 0}`).join(','));
@@ -147,8 +148,8 @@ export function Workspace() {
     <section className={`workspace${showTabs && !focusMode ? '' : ' no-tabs'}`}>
       {(openIds.length > 0 || hasGroups) && showTabs && <TabBar />}
       {view ? (
-        <div className="editor-card browser-card" hidden={!browsing}>
-          <Browser />
+        <div className={`editor-card browser-card${view === 'groups' ? ' groups-card' : ''}`} hidden={!browsing}>
+          {view === 'groups' ? <GroupsPage /> : <Browser view={view} />}
         </div>
       ) : null}
       {openIds.length === 0 ? (

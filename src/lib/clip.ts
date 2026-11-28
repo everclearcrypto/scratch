@@ -17,6 +17,7 @@ export interface Clip {
   imageUrl?: string;
   images?: ClipImage[];
   clippedAt?: number;
+  append?: boolean;
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

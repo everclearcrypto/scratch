@@ -287,6 +287,7 @@ pub async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
     let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = handle.state::<AppState>();
+        let _operation = state.library_operation.try_lock().map_err(|_| "A library switch is in progress.".to_string())?;
         let r = run_sync(&state);
         if let Err(e) = &r {
             if let Ok(c) = state.db.lock() {

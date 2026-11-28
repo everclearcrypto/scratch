@@ -1,14 +1,19 @@
 import type { JSONContent } from '@tiptap/react';
+import { noteLinkPattern, parseNoteLink } from './noteLinkSyntax';
 
 // Plain text <-> rich document conversions that need no editor instance.
 
 /** Rich document -> readable plain text, keeping list markers and checkboxes. */
-export function docToText(doc: JSONContent | null | undefined): string {
+export function docToText(doc: JSONContent | null | undefined, keepNoteLinks = false): string {
   if (!doc) return '';
   const lines: string[] = [];
 
   const inline = (n: JSONContent): string => {
-    if (n.type === 'text') return n.text ?? '';
+    if (n.type === 'text') {
+      const text = n.text ?? '';
+      const href = keepNoteLinks ? n.marks?.find((mark) => mark.type === 'link')?.attrs?.href : undefined;
+      return typeof href === 'string' && parseNoteLink(href) && text !== href ? `${text} (${href})` : text;
+    }
     if (n.type === 'hardBreak') return '\n';
     if (n.type === 'image') return `[image${n.attrs?.alt && n.attrs.alt !== 'image' ? `: ${n.attrs.alt}` : ''}]`;
     return (n.content ?? []).map(inline).join('');
@@ -75,12 +80,22 @@ export function docToText(doc: JSONContent | null | undefined): string {
   return lines.join('\n');
 }
 
-/** Plain text -> rich document: one paragraph per line, nothing interpreted. */
+/** Plain text -> rich document: one paragraph per line, with Scratch links preserved. */
 export function textToDoc(text: string): JSONContent {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
   return {
     type: 'doc',
-    content: lines.map((l) => (l ? { type: 'paragraph', content: [{ type: 'text', text: l }] } : { type: 'paragraph' })),
+    content: lines.map((line) => {
+      const content: JSONContent[] = [];
+      let start = 0;
+      for (const match of line.matchAll(noteLinkPattern())) {
+        if (match.index > start) content.push({ type: 'text', text: line.slice(start, match.index) });
+        content.push({ type: 'text', text: match[0], marks: [{ type: 'link', attrs: { href: match[0] } }] });
+        start = match.index + match[0].length;
+      }
+      if (start < line.length) content.push({ type: 'text', text: line.slice(start) });
+      return content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
+    }),
   };
 }

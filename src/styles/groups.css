@@ -112,6 +112,98 @@
   background: color-mix(in oklab, var(--g) 22%, transparent);
   color: var(--text);
 }
+
+.groups-card {
+  container-type: inline-size;
+}
+.browser-list.group-page-list {
+  padding: 12px clamp(12px, 3vw, 30px);
+}
+.group-page-row {
+  margin: 0 auto 10px;
+  max-width: 960px;
+  padding: 0 8px;
+}
+.group-page-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.group-page-head .group-head {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  height: 36px;
+  gap: 8px;
+  font-size: 13px;
+}
+.group-page-row .group-head .group-count {
+  opacity: 1;
+}
+.group-toggle {
+  flex: none;
+}
+.group-page-notes {
+  padding: 0 0 8px;
+}
+.group-page-note {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  border-radius: 7px;
+  padding: 4px 12px;
+  text-align: left;
+  color: var(--muted);
+}
+.group-page-note:not([aria-disabled]):hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.group-page-note[aria-disabled] {
+  cursor: default;
+}
+.group-note-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.group-page-empty {
+  padding: 6px 12px;
+  color: var(--faint);
+  font-size: 12px;
+}
+@container (max-width: 320px) {
+  .groups-card .browser-head {
+    padding-inline: 10px;
+    gap: 7px;
+  }
+  .groups-card .group-create span {
+    display: none;
+  }
+  .browser-list.group-page-list {
+    padding-inline: 8px;
+  }
+}
+@container (max-width: 265px) {
+  .group-page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 2px 0 6px;
+  }
+  .group-toggle {
+    justify-self: end;
+  }
+}
+@media (max-width: 580px) {
+  .main:has(.groups-card:not([hidden])) .sidebar {
+    max-width: 40%;
+  }
+}
 .group-body .row {
   margin: 0;
 }

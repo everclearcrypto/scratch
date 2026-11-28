@@ -19,7 +19,7 @@ import { displayTitle } from '../lib/notes';
 import { dropGroup, groupKey, groupOf, isDividerKey, isGroupKey, keyId, membersByGroup } from '../lib/arrange';
 import { useMenu } from './ContextMenu';
 import { noteMenu } from './noteMenu';
-import { dividerLabelPrompt, dividerMenu, groupMenu, openListMenu, renameGroupPrompt } from './groupMenu';
+import { dividerLabelPrompt, dividerMenu, groupMenu, newGroupNote, openListMenu, renameGroupPrompt } from './groupMenu';
 import { NoteIcon } from './NoteIcon';
 import { RenameInput } from './RenameInput';
 import { NoteActions } from './NoteActions';
@@ -44,6 +44,7 @@ export function useOpenBlocks(hideGroup: string | null = null) {
   const groups = useStore((s) => s.groups);
   const dividers = useStore((s) => s.dividers);
   const collapsed = useStore((s) => s.collapsed);
+  const closedGroups = useStore((s) => s.closedGroups);
   return useMemo(() => {
     const s = useStore.getState();
     const pinned = s.openIds.filter((id) => s.notes[id]?.pinned);
@@ -53,7 +54,7 @@ export function useOpenBlocks(hideGroup: string | null = null) {
       if (isGroupKey(k)) {
         const id = keyId(k);
         const m = members.get(id) ?? [];
-        if (!groups[id]) continue;
+        if (!groups[id] || closedGroups[id]) continue;
         blocks.push({ kind: 'group', id, members: collapsed.includes(id) || hideGroup === id ? [] : m, all: m, open: m.length });
       } else if (isDividerKey(k)) {
         if (dividers[keyId(k)]) blocks.push({ kind: 'divider', id: keyId(k) });
@@ -65,7 +66,7 @@ export function useOpenBlocks(hideGroup: string | null = null) {
     ];
     return { pinned, blocks, flat };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, layout, groups, dividers, collapsed, hideGroup]);
+  }, [shape, layout, groups, dividers, collapsed, closedGroups, hideGroup]);
 }
 
 function Row({ id }: { id: string }) {
@@ -160,7 +161,7 @@ function GroupBlock({ id, members, open, target, moving }: { id: string; members
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            useStore.getState().newNoteInGroup(id);
+            newGroupNote(id);
           }}
           onDoubleClick={(e) => e.stopPropagation()}
         >

@@ -1,4 +1,4 @@
-import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder } from '@codemirror/view';
+import { Decoration, EditorView, MatchDecorator, ViewPlugin, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder, type ViewUpdate } from '@codemirror/view';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import {
@@ -7,6 +7,29 @@ import {
 import { HighlightStyle, bracketMatching, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import type { FindQuery, FindStats } from './find';
+import { openNoteLink } from '../lib/noteLinks';
+import { noteLinkPattern } from '../lib/noteLinkSyntax';
+
+const noteLinkMatcher = new MatchDecorator({
+  regexp: noteLinkPattern(),
+  decoration: ([href]) => Decoration.mark({ class: 'cm-note-link', attributes: { 'data-note-link': href, title: 'Ctrl+click to open note' } }),
+});
+const noteLinks = ViewPlugin.fromClass(class {
+  decorations;
+  constructor(view: EditorView) { this.decorations = noteLinkMatcher.createDeco(view); }
+  update(update: ViewUpdate) { this.decorations = noteLinkMatcher.updateDeco(update, this.decorations); }
+}, {
+  decorations: (value) => value.decorations,
+  eventHandlers: {
+    click(event) {
+      if (!(event.ctrlKey || event.metaKey) || !(event.target instanceof Element)) return false;
+      const href = event.target.closest('[data-note-link]')?.getAttribute('data-note-link');
+      if (!href) return false;
+      openNoteLink(href);
+      return true;
+    },
+  },
+});
 
 // Plain-text editor setup. Colours come from the app's CSS variables so every
 // theme (and light/dark) applies without rebuilding the editor.
@@ -75,6 +98,7 @@ const theme = EditorView.theme({
   '.cm-searchMatch-selected': { background: 'color-mix(in oklab, var(--a2) 60%, transparent)' },
   '.cm-matchingBracket': { background: 'color-mix(in oklab, var(--a1) 25%, transparent)', outline: 'none' },
   '.cm-placeholder': { color: 'var(--faint)' },
+  '.cm-note-link': { color: 'var(--link)', textDecoration: 'underline' },
   '.cm-panels': { display: 'none' },
 });
 
@@ -111,6 +135,7 @@ export function createState(doc: string, opts: PlainOptions, onChange: (text: st
       syntaxHighlighting(highlight),
       theme,
       placeholder('Plain text — no formatting gets in the way.'),
+      noteLinks,
       EditorView.contentAttributes.of({ spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' }),
       compartments.gutter.of(optionExtensions.gutter(opts.lineNumbers)),
       compartments.wrap.of(optionExtensions.wrap(opts.wrap)),

@@ -4,6 +4,7 @@ import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dn
 import { CSS } from '@dnd-kit/utilities';
 import { LayoutTemplate, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, FileType2, Plus, StickyNote } from 'lucide-react';
 import { newNoteFromClipboard, openDaily } from '../lib/daily';
+import { isTauri } from '../lib/platform';
 import { newFromTemplate, useTemplates } from '../state/templates';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
@@ -151,6 +152,7 @@ export function NewNoteButton({ compact }: { compact?: boolean }) {
             { label: 'Plain text note', icon: <FileType2 size={15} />, shortcut: 'Ctrl+Shift+N', onSelect: () => newNote('plain') },
             { kind: 'sep' },
             { label: 'Note from clipboard', icon: <ClipboardPaste size={15} />, onSelect: () => void newNoteFromClipboard() },
+            ...(isTauri ? [{ label: 'Append clipboard to a note…', icon: <ClipboardPaste size={15} />, onSelect: () => void newNoteFromClipboard(true) }] : []),
             ...(useSettings.getState().showToday
               ? [{ label: "Today's scratchpad", icon: <CalendarDays size={15} />, shortcut: 'Ctrl+Shift+D', onSelect: () => void openDaily() }]
               : []),

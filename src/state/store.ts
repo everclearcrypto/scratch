@@ -20,6 +20,8 @@ export interface Workspace {
   dividers: Record<string, Divider>;
   /** Folded groups (ids). Per PC. */
   collapsed: string[];
+  /** Closed groups and the tab order each had when closed. Per PC. */
+  closedGroups: Record<string, string[]>;
 }
 
 export interface AppState extends Workspace {
@@ -59,6 +61,7 @@ export interface AppState extends Workspace {
   saveToLibrary: (id: string, opts: { title: string | null; tags: string[]; close: boolean }) => void;
   setTags: (id: string, tags: string[]) => void;
   addTags: (ids: string[], tags: string[]) => number;
+  removeTags: (ids: string[], tags: string[]) => number;
   setSyntax: (id: string, syntax: string | null) => void;
   /** null: follow the setting again. */
   setLineNumbers: (id: string, on: boolean | null) => void;
@@ -87,6 +90,7 @@ export interface AppState extends Workspace {
   newNoteInGroup: (groupId: string) => void;
   /** Reopen the group's eligible closed notes and return whether any opened. */
   reopenGroup: (groupId: string) => boolean;
+  closeGroup: (groupId: string) => void;
   /** Divider after this item (note id or layout key), or at the end. */
   addDivider: (after: string | null) => string;
   setDividerLabel: (id: string, label: string) => void;
@@ -165,6 +169,33 @@ function undoStatus(before: ReturnType<typeof snapshotStatus>): Toast['action'] 
   };
 }
 
+function closeTabs(s: AppState, ids: string[], keepEmpty = false) {
+  const closing = new Set(ids.filter((id) => s.openIds.includes(id)));
+  if (!closing.size) return null;
+  const openIds = s.openIds.filter((id) => !closing.has(id));
+  let activeId = s.activeId;
+  if (activeId && closing.has(activeId)) {
+    const idx = s.openIds.indexOf(activeId);
+    const after = s.openIds.slice(idx + 1).find((id) => !closing.has(id));
+    const before = s.openIds.slice(0, idx).reverse().find((id) => !closing.has(id));
+    activeId = after ?? before ?? null;
+  }
+  const notes = { ...s.notes };
+  const closedStack = s.closedStack.filter((id) => !closing.has(id));
+  for (const id of closing) {
+    const note = notes[id];
+    if (!keepEmpty && note?.status === 'scratch' && note.loaded && isEffectivelyEmpty(note)) delete notes[id];
+    else if (note && note.status !== 'trashed') closedStack.push(id);
+  }
+  return { openIds, activeId, notes, closedStack: closedStack.slice(-50) };
+}
+
+function withoutClosedGroup(closedGroups: Workspace['closedGroups'], id: string) {
+  const next = { ...closedGroups };
+  delete next[id];
+  return next;
+}
+
 export const useStore = create<AppState>((set, get) => ({
   notes: {},
   openIds: [],
@@ -180,6 +211,7 @@ export const useStore = create<AppState>((set, get) => ({
   layout: [],
   dividers: {},
   collapsed: [],
+  closedGroups: {},
   reveal: null,
 
   load: (notes, ws) =>
@@ -197,6 +229,7 @@ export const useStore = create<AppState>((set, get) => ({
         layout: Array.isArray(ws.layout) ? ws.layout.filter((k) => typeof k === 'string') : [],
         dividers: ws.dividers && typeof ws.dividers === 'object' ? ws.dividers : {},
         collapsed: Array.isArray(ws.collapsed) ? ws.collapsed : [],
+        closedGroups: Object.fromEntries(Object.entries(ws.closedGroups ?? {}).filter(([, ids]) => Array.isArray(ids))),
       };
     }),
 
@@ -292,28 +325,7 @@ export const useStore = create<AppState>((set, get) => ({
 
   closeMany: (ids) => {
     flushEditors(ids);
-    set((s) => {
-      const closing = new Set(ids.filter((id) => s.openIds.includes(id)));
-      if (!closing.size) return s;
-      const openIds = s.openIds.filter((id) => !closing.has(id));
-      let activeId = s.activeId;
-      if (activeId && closing.has(activeId)) {
-        const idx = s.openIds.indexOf(activeId);
-        const after = s.openIds.slice(idx + 1).find((id) => !closing.has(id));
-        const before = s.openIds.slice(0, idx).reverse().find((id) => !closing.has(id));
-        activeId = after ?? before ?? null;
-      }
-      const notes = { ...s.notes };
-      let closedStack = s.closedStack.filter((id) => !closing.has(id));
-      for (const id of closing) {
-        const n = notes[id];
-        // Only a completely empty, untouched scratchpad is discarded. Everything else is kept.
-        if (n && n.status === 'scratch' && n.loaded && isEffectivelyEmpty(n)) delete notes[id];
-        else if (n && n.status !== 'trashed') closedStack.push(id);
-      }
-      closedStack = closedStack.slice(-50);
-      return { openIds, activeId, notes, closedStack };
-    });
+    set((s) => closeTabs(s, ids) ?? s);
   },
 
   reopenClosed: () => {
@@ -426,6 +438,22 @@ export const useStore = create<AppState>((set, get) => ({
     if (changed) set({ notes });
     return changed;
   },
+  removeTags: (ids, tags) => {
+    const removing = new Set(cleanTags(tags).map((tag) => tag.toLowerCase()));
+    const s = get();
+    const notes = { ...s.notes };
+    let changed = 0;
+    for (const id of new Set(ids)) {
+      const note = notes[id];
+      if (!note || note.status === 'trashed') continue;
+      const remaining = note.tags.filter((tag) => !removing.has(tag.toLowerCase()));
+      if (remaining.length === note.tags.length) continue;
+      notes[id] = { ...note, tags: remaining };
+      changed++;
+    }
+    if (changed) set({ notes });
+    return changed;
+  },
   setSyntax: (id, syntax) => patch(id, { syntax }),
   setLineNumbers: (id, on) => patch(id, { lineNumbers: on }),
 
@@ -503,7 +531,11 @@ export const useStore = create<AppState>((set, get) => ({
       return { notes, tagColors };
     }),
 
-  setGroups: (list) => set({ groups: Object.fromEntries(list.map((g) => [g.id, g])) }),
+  setGroups: (list) => set((s) => {
+    const groups = Object.fromEntries(list.map((g) => [g.id, g]));
+    const closedGroups = Object.keys(s.closedGroups).filter((id) => !groups[id]).reduce(withoutClosedGroup, s.closedGroups);
+    return { groups, closedGroups };
+  }),
 
   createGroup: (name, noteIds) => {
     const s = get();
@@ -578,36 +610,51 @@ export const useStore = create<AppState>((set, get) => ({
       const at = s.layout.indexOf(groupKey(id));
       const layout = s.layout.filter((k) => k !== groupKey(id));
       if (at >= 0) layout.splice(at, 0, ...members);
-      return { notes, groups, layout, collapsed: s.collapsed.filter((x) => x !== id) };
+      return { notes, groups, layout, collapsed: s.collapsed.filter((x) => x !== id), closedGroups: withoutClosedGroup(s.closedGroups, id) };
     }),
   newNoteInGroup: (groupId) => {
     const id = get().newNote();
     get().moveToGroup([id], groupId);
     get().toggleCollapsed(groupId, false);
   },
+  closeGroup: (groupId) => {
+    const s = get();
+    if (!s.groups[groupId] || s.closedGroups[groupId]) return;
+    const ids = membersByGroup(s).get(groupId) ?? [];
+    flushEditors(ids);
+    set((current) => {
+      const tabs = closeTabs(current, ids, true);
+      return { ...tabs, closedGroups: { ...current.closedGroups, [groupId]: ids } };
+    });
+  },
   reopenGroup: (groupId) => {
     const s = get();
     if (!s.groups[groupId]) return false;
-    const members = notesInGroup(s.notes, groupId).filter(canReopenGroupNote);
+    const parked = s.closedGroups[groupId];
+    const members = notesInGroup(s.notes, groupId)
+      .filter((note) => canReopenGroupNote(note) || (note.status === 'archived' && parked?.includes(note.id)));
     const open = new Set(s.openIds);
     const closed = members.filter((note) => !open.has(note.id));
-    if (!closed.length) return false;
+    if (!closed.length && !parked) return false;
 
     // Reuse the session's close order where available. Older notes use creation order.
     const closeOrder = new Map(s.closedStack.map((id, index) => [id, index]));
+    const parkedOrder = new Map(parked?.map((id, index) => [id, index]));
     closed.sort((a, b) =>
+      (parkedOrder.get(a.id) ?? parkedOrder.size) - (parkedOrder.get(b.id) ?? parkedOrder.size) ||
       (closeOrder.get(a.id) ?? s.closedStack.length) - (closeOrder.get(b.id) ?? s.closedStack.length) ||
       a.createdAt - b.createdAt || a.id.localeCompare(b.id),
     );
     const reopened = new Set(closed.map((note) => note.id));
     const active = members.find((note) => note.id === s.activeId)
-      ?? members.reduce((latest, note) => note.openedAt > latest.openedAt ? note : latest);
+      ?? members.reduce<Note | undefined>((latest, note) => !latest || note.openedAt > latest.openedAt ? note : latest, undefined);
     set({
       openIds: [...s.openIds, ...reopened],
-      activeId: active.id,
+      activeId: active?.id ?? s.activeId,
       closedStack: s.closedStack.filter((id) => !reopened.has(id)),
       collapsed: s.collapsed.filter((id) => id !== groupId),
-      notes: active.id === s.activeId ? s.notes : { ...s.notes, [active.id]: { ...active, openedAt: Date.now() } },
+      closedGroups: parked ? withoutClosedGroup(s.closedGroups, groupId) : s.closedGroups,
+      notes: active && active.id !== s.activeId ? { ...s.notes, [active.id]: { ...active, openedAt: Date.now() } } : s.notes,
     });
     return true;
   },
@@ -648,7 +695,13 @@ export const useStore = create<AppState>((set, get) => ({
 useStore.subscribe((s, prev) => {
   if (s.openIds === prev.openIds && s.notes === prev.notes && s.groups === prev.groups && s.layout === prev.layout && s.dividers === prev.dividers) return;
   const fixed = arrange(s);
-  if (fixed.openIds !== s.openIds || fixed.layout !== s.layout) useStore.setState(fixed);
+  // Opening an individual member (or moving an open tab in) reveals its group.
+  const parked = Object.keys(s.closedGroups);
+  const members = parked.length ? membersByGroup(s) : null;
+  const closedGroups = parked.filter((id) => members?.has(id)).reduce(withoutClosedGroup, s.closedGroups);
+  if (fixed.openIds !== s.openIds || fixed.layout !== s.layout || closedGroups !== s.closedGroups) {
+    useStore.setState({ ...fixed, closedGroups });
+  }
 });
 
 // Showing a note that's folded away unfolds its group.

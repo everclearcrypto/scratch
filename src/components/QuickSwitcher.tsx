@@ -4,24 +4,33 @@ import { useStore } from '../state/store';
 import { displayTitle, haystack } from '../lib/notes';
 import { NoteIcon } from './NoteIcon';
 import { useUi } from './uiStore';
+import { insertNoteLink } from '../lib/noteLinks';
+import { appendCapture } from '../lib/captureAppend';
+import { activeLibraryName } from '../state/libraries';
 
 /** Ctrl+P: jump to any open or recently closed note by title or text. */
 export function QuickSwitcher() {
   const open = useStore((s) => s.switcherOpen);
+  const linkSource = useUi((s) => s.noteLinkSourceId);
+  const appendSource = useUi((s) => s.appendSourceId);
+  const source = appendSource ?? linkSource;
   const notes = useStore((s) => s.notes);
   const openIds = useStore((s) => s.openIds);
   const { setSwitcher, activate } = useStore.getState();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const appending = useRef(false);
+  const [appendError, setAppendError] = useState('');
 
   useEffect(() => {
-    if (open) {
+    if (open || source) {
       setQ('');
       setSel(0);
+      setAppendError('');
       requestAnimationFrame(() => input.current?.focus());
     }
-  }, [open]);
+  }, [open, source]);
 
   const results = useMemo(() => {
     const openSet = new Set(openIds);
@@ -30,6 +39,7 @@ export function QuickSwitcher() {
     return ids
       .map((id) => notes[id])
       .filter(Boolean)
+      .filter((n) => !source || (n.id !== source && n.status !== 'trashed'))
       .filter((n) => !needle || haystack(n).includes(needle)) // cheap pre-filter (cached text)
       .map((n) => {
         const title = displayTitle(n);
@@ -43,30 +53,47 @@ export function QuickSwitcher() {
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => a.score - b.score)
       .slice(0, 12);
-  }, [q, notes, openIds]);
+  }, [q, notes, openIds, source]);
 
-  if (!open) return null;
+  if (!open && !source) return null;
+  const close = () => {
+    if (appending.current) return;
+    if (appendSource) useUi.getState().setAppendSource(null);
+    else if (linkSource) useUi.getState().setNoteLinkSource(null);
+    else setSwitcher(false);
+  };
   const choose = (id: string) => {
+    if (appendSource) {
+      if (appending.current) return;
+      appending.current = true;
+      setAppendError('');
+      void appendCapture(appendSource, id).then(
+        () => useUi.getState().setAppendSource(null),
+        (error) => setAppendError(error instanceof Error ? error.message : String(error)),
+      ).finally(() => { appending.current = false; });
+      return;
+    }
+    close();
+    if (linkSource) return insertNoteLink(linkSource, id);
     activate(id);
-    setSwitcher(false);
     useUi.getState().setView(null);
   };
 
   return (
-    <div className="overlay" onMouseDown={() => setSwitcher(false)}>
+    <div className="overlay" onMouseDown={close}>
       <div className="switcher" onMouseDown={(e) => e.stopPropagation()}>
         <div className="switcher-input">
           <Search size={16} />
           <input
             ref={input}
             value={q}
-            placeholder="Jump to a note…"
+            placeholder={appendSource ? `Append to a note in ${activeLibraryName()}…` : linkSource ? 'Choose a note to link to…' : 'Jump to a note…'}
             onChange={(e) => {
               setQ(e.target.value);
               setSel(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setSwitcher(false);
+              if (e.key === 'Escape') close();
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setSel((i) => Math.min(results.length - 1, i + 1));
@@ -79,6 +106,7 @@ export function QuickSwitcher() {
             }}
           />
         </div>
+        {appendError && <p className="switcher-empty" role="alert">{appendError}</p>}
         <div className="switcher-list">
           {results.map((r, i) => (
             <button

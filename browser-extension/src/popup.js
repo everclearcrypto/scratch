@@ -21,7 +21,7 @@ async function activeTab() {
 async function run(kind) {
   const tab = await activeTab();
   for (const b of document.querySelectorAll('.actions button')) b.disabled = true;
-  const r = await api.runtime.sendMessage({ type: 'clip', kind, tab });
+  const r = await api.runtime.sendMessage({ type: 'clip', kind, tab, append: $('append-to-note').checked });
   showResult(r);
   for (const b of document.querySelectorAll('.actions button')) b.disabled = false;
   if (r.ok) setTimeout(() => window.close(), 900);

@@ -1,6 +1,8 @@
 mod attachments;
 mod backup;
+mod capture_append;
 mod clipper;
+mod content_index;
 mod datacmd;
 mod db;
 mod files;
@@ -24,6 +26,7 @@ pub struct AppState {
     pub data_dir: PathBuf,
     /// Active library: (id, folder). Changes when switching libraries.
     pub library: std::sync::RwLock<(String, PathBuf)>,
+    pub library_operation: Mutex<()>,
 }
 
 impl AppState {
@@ -58,13 +61,17 @@ fn load_contents(state: State<'_, AppState>, ids: Vec<String>) -> Result<HashMap
 }
 
 #[tauri::command]
-fn save_notes(state: State<'_, AppState>, notes: Vec<db::NoteSave>) -> Result<db::SaveOutcome, String> {
-    with_db(&state, |c| db::save_notes(c, &notes, now_ms()))
+fn save_notes(state: State<'_, AppState>, notes: Vec<db::NoteSave>, library_id: Option<String>) -> Result<db::SaveOutcome, String> {
+    let mut conn = state.db.lock().map_err(|_| "database lock poisoned".to_string())?;
+    check_library(&state, library_id.as_deref())?;
+    db::save_notes(&mut conn, &notes, now_ms()).map_err(|err| err.to_string())
 }
 
 #[tauri::command]
-fn delete_notes(state: State<'_, AppState>, ids: Vec<String>) -> Result<(), String> {
-    with_db(&state, |c| db::delete_notes(c, &ids, now_ms()))
+fn delete_notes(state: State<'_, AppState>, ids: Vec<String>, library_id: Option<String>) -> Result<(), String> {
+    let mut conn = state.db.lock().map_err(|_| "database lock poisoned".to_string())?;
+    check_library(&state, library_id.as_deref())?;
+    db::delete_notes(&mut conn, &ids, now_ms()).map_err(|err| err.to_string())
 }
 
 #[tauri::command]
@@ -73,8 +80,18 @@ fn get_kv(state: State<'_, AppState>, key: String) -> Result<Option<String>, Str
 }
 
 #[tauri::command]
-fn set_kv(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
-    with_db(&state, |c| db::set_kv(c, &key, &value))
+fn set_kv(state: State<'_, AppState>, key: String, value: String, library_id: Option<String>) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|_| "database lock poisoned".to_string())?;
+    check_library(&state, library_id.as_deref())?;
+    db::set_kv(&conn, &key, &value).map_err(|err| err.to_string())
+}
+
+/// Check while the active database connection is locked.
+fn check_library(state: &AppState, expected: Option<&str>) -> Result<(), String> {
+    if expected.is_some_and(|id| state.lib_id() != id) {
+        return Err("The active library changed. Switch back to retry.".into());
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -145,6 +162,24 @@ fn search_notes(
     include_trashed: bool,
 ) -> Result<Vec<db::SearchHit>, String> {
     with_db(&state, |c| db::search(c, &query, include_archived, include_trashed, 200))
+}
+
+#[tauri::command]
+fn list_backlinks(state: State<'_, AppState>, ids: Vec<String>) -> Result<Vec<String>, String> {
+    with_db(&state, |c| {
+        let library = state.lib_id();
+        let targets = ids.into_iter().map(|id| format!("scratch-note://{library}/{id}"))
+            .filter(|uri| content_index::valid_note_link(uri))
+            .collect::<Vec<_>>();
+        db::list_backlinks(c, &targets)
+    })
+}
+
+#[tauri::command]
+fn append_capture(state: State<'_, AppState>, source_id: String, destination_id: String, library_id: String) -> Result<(), String> {
+    let mut conn = state.db.lock().map_err(|_| "database lock poisoned".to_string())?;
+    check_library(&state, Some(&library_id))?;
+    capture_append::append(&mut conn, &source_id, &destination_id, now_ms())
 }
 
 /// Ids in the Trash longer than `days`. The UI removes them (permanent delete
@@ -253,7 +288,7 @@ pub fn run() {
                 let _ = clipper::REGISTERED.set(result);
             }
             clipper::start_watcher(app.handle().clone(), data_dir.clone());
-            app.manage(AppState { db: Mutex::new(conn), data_dir, library: std::sync::RwLock::new((active, library_dir)) });
+            app.manage(AppState { db: Mutex::new(conn), data_dir, library: std::sync::RwLock::new((active, library_dir)), library_operation: Mutex::new(()) });
             system::setup_tray(app.handle())?;
             system::ensure_capture(app.handle())?;
             // Started by Windows at login with --hidden: stay in the tray.
@@ -281,6 +316,8 @@ pub fn run() {
             save_groups,
             delete_groups,
             search_notes,
+            list_backlinks,
+            append_capture,
             expired_trash,
             open_url,
             get_note,

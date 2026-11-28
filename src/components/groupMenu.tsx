@@ -1,6 +1,6 @@
-import { ChevronsDownUp, ChevronsUpDown, FolderMinus, FolderPlus, Folder, FolderOpen, List, Minus, Pencil, Plus, Trash2, XCircle, Check, SeparatorHorizontal } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, FolderMinus, FolderPlus, Folder, FolderOpen, FolderClosed, List, Minus, Pencil, Plus, Trash2, Check, SeparatorHorizontal } from 'lucide-react';
 import { useStore } from '../state/store';
-import { canReopenGroupNote, groupKey, groupOf, membersByGroup, notesInGroup } from '../lib/arrange';
+import { canReopenGroupNote, groupKey, groupOf, notesInGroup } from '../lib/arrange';
 import type { MenuItem } from './ContextMenu';
 import { useUi } from './uiStore';
 
@@ -93,20 +93,21 @@ export function addDividerAfter(noteId: string | null) {
   s.addDivider(noteId);
 }
 
+export function newGroupNote(id: string) {
+  useStore.getState().newNoteInGroup(id);
+  useUi.getState().setView(null);
+}
+
 /** Right-click on a group's title (sidebar or tab bar). */
 export function groupMenu(id: string): MenuItem[] {
   const s = useStore.getState();
   const g = s.groups[id];
   if (!g) return [];
-  const open = membersByGroup(s).get(id) ?? [];
+  const closed = !!s.closedGroups[id];
   const members = notesInGroup(s.notes, id);
   const canReopen = members.some((n) => canReopenGroupNote(n) && !s.openIds.includes(n.id));
   const folded = s.collapsed.includes(id);
-  return [
-    { label: 'Rename…', icon: <Pencil size={I} />, onSelect: () => renameGroupPrompt(id) },
-    { kind: 'colors', value: g.color, onPick: (c) => useStore.getState().setGroupColor(id, c) },
-    { label: 'New note in group', icon: <Plus size={I} />, onSelect: () => useStore.getState().newNoteInGroup(id) },
-    { label: 'View all notes', icon: <List size={I} />, onSelect: () => useUi.getState().setView('group', id) },
+  const workspaceActions: MenuItem[] = closed ? [] : [
     {
       label: 'Reopen all',
       icon: <FolderOpen size={I} />,
@@ -121,12 +122,18 @@ export function groupMenu(id: string): MenuItem[] {
       onSelect: () => useStore.getState().toggleCollapsed(id),
     },
     { label: 'Add divider below', icon: <SeparatorHorizontal size={I} />, onSelect: () => useStore.getState().addDivider(groupKey(id)) },
+  ];
+  return [
+    { label: 'Rename…', icon: <Pencil size={I} />, onSelect: () => renameGroupPrompt(id) },
+    { kind: 'colors', value: g.color, onPick: (c) => useStore.getState().setGroupColor(id, c) },
+    { label: 'New note in group', icon: <Plus size={I} />, onSelect: () => newGroupNote(id) },
+    { label: 'View all notes', icon: <List size={I} />, onSelect: () => useUi.getState().setView('group', id) },
+    ...workspaceActions,
     { kind: 'sep' },
     {
-      label: open.length === 1 ? 'Close its note' : `Close its ${open.length} notes`,
-      icon: <XCircle size={I} />,
-      disabled: !open.length,
-      onSelect: () => useStore.getState().closeMany(open),
+      label: closed ? 'Reopen group' : 'Close group',
+      icon: closed ? <FolderOpen size={I} /> : <FolderClosed size={I} />,
+      onSelect: () => closed ? useStore.getState().reopenGroup(id) : useStore.getState().closeGroup(id),
     },
     { label: members.length ? 'Ungroup' : 'Delete group', icon: <FolderMinus size={I} />, onSelect: () => useStore.getState().ungroup(id) },
   ];

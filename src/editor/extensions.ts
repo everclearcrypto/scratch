@@ -9,6 +9,7 @@ import { HexSwatch } from './hexSwatch';
 import { ScratchImage } from './images';
 import { FindReplace } from './find';
 import { FileAttachment, type FileAttachmentOptions } from './fileAttachment';
+import { NOTE_LINK_SCHEME, parseNoteLink } from '../lib/noteLinkSyntax';
 
 export interface RichOptions extends Partial<FileAttachmentOptions> {
   onCopyHex?: (hex: string) => void;
@@ -21,7 +22,12 @@ export function richExtensions(opts: RichOptions | ((hex: string) => void) = {})
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
       undoRedo: { depth: 1000, newGroupDelay: 500 },
-      link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+      link: {
+        openOnClick: false, autolink: true, defaultProtocol: 'https', protocols: [NOTE_LINK_SCHEME],
+        isAllowedUri: (href, ctx) => href.toLowerCase().startsWith(`${NOTE_LINK_SCHEME}:`)
+          ? !!parseNoteLink(href)
+          : ctx.defaultValidate(href),
+      },
     }),
     TaskList,
     TaskItem.configure({ nested: true }),

@@ -14,14 +14,16 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
 - Tags on any note from the toolbar's tag button, with suggestions as you type (nest them like `FFXIV/Dyes`); Library, saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
-- Name, colour, fold, and move groups in the sidebar and tab bar. Right-click a group to browse all its notes or reopen its closed tabs together. Group membership syncs with the notes. Add labelled dividers to organise your workspace.
+- Name, colour, fold, and move groups in the sidebar and tab bar. Close a group to put it away, then reopen it from **Groups** in the sidebar. Group membership syncs with the notes. Add labelled dividers to organise your workspace.
 - Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
-- Select notes in the Library to apply tags or move them to a group in one action. Focus mode gives the active note the full editor area and restores your layout on exit.
+- Select notes in the Library to apply or remove tags or move them to a group in one action. Back and Forward beside **Jump to a note** revisit notes, views and their filters. Focus mode gives the active note the full editor area and restores your layout on exit.
+- Link to other notes in the same library and use **Linked from** to see which notes point back. Search also finds attachment filenames.
 - Web clipper for Brave, Chrome, Edge and Firefox: right-click → **Send to Scratch** on text, images and links; each clip opens as a tab named after the page (setup: Settings → System → Web clipper, details in [browser-extension/README.md](browser-extension/README.md)).
 - Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
 - Backups (automatic, verified), restore, and export of everything as plain files.
 - Quick capture from anywhere (Ctrl+Shift+Space), tray icon, start with Windows, today's scratchpad, timestamps.
+- Append Quick Capture, clipboard, or web clips to an existing note. The original capture is kept in Trash after the append succeeds.
 - Save a copy of any note as `.txt`, `.md` (images saved next to it) or a self-contained `.html` page.
 - Open `.txt` / `.md` files as notes; one-click import of your open Notepad++ tabs.
 - Nine themes in dark and light, accent gradients, custom colours, gradient or plain sidebar / title bar / status bar, pure-black mode.
@@ -67,10 +69,11 @@ Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md
 | Ctrl+Shift+D | Today's scratchpad |
 | Alt+Shift+D / Alt+Shift+T | Insert date / time |
 | Ctrl+F / Ctrl+H | Find / Find & replace in the note |
-| Ctrl+click a link | Open it in the browser |
+| Ctrl+click a link | Open a linked note in Scratch or a web link in the browser |
 | Ctrl+S | Save to Library (title & tags) |
 | Tag button in the toolbar | Edit the note's tags in place |
 | Ctrl+Shift+F | Search all notes |
+| Alt+Left / Alt+Right | Back / Forward through notes and views |
 | Ctrl+Shift+H | Version history |
 | Ctrl+Shift+S | Save a copy as a file |
 | Ctrl+Shift+V | Paste as plain text |

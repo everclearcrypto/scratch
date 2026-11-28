@@ -5,7 +5,8 @@ import { useStore } from '../state/store';
 import { isTauri } from '../lib/platform';
 import { backend, type AttachmentReport, type BackupFile } from '../persist/backend';
 import { backupNow, stamp, useBackupStatus } from '../persist/backups';
-import { flushAll } from '../persist/autosave';
+import { flushAll, flushRequired } from '../persist/autosave';
+import { flushCapture } from '../persist/captureSave';
 import { exportAllNotes } from '../lib/exportAll';
 import { formatSize } from '../editor/fileAttachment';
 import { ago } from './Browser';
@@ -25,7 +26,8 @@ async function restoreFrom(path: string) {
       danger: true,
       onConfirm: async () => {
         try {
-          await flushAll();
+          await flushRequired();
+          await flushCapture();
           await backend.restoreBackup(path, stamp());
           window.location.reload();
         } catch (e) {
@@ -197,7 +199,7 @@ export function CleanupSection() {
               onConfirm: async () => {
                 setBusy(true);
                 try {
-                  await flushAll();
+                  await flushRequired();
                   const r = await backend.deleteUnusedAttachments();
                   toast(`Freed ${formatSize(r.unusedBytes) || '0 B'}`);
                   setReport(await backend.attachmentReport());

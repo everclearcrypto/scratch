@@ -1,8 +1,6 @@
 //! Windows integration: tray icon, global quick-capture hotkey, the floating
 //! capture window, and quitting cleanly (the UI flushes saves first).
 
-use std::time::Duration;
-
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -18,15 +16,9 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// Ask the windows to save, then exit. Exits anyway after a few seconds so a
-/// stuck page can never keep the app alive.
+/// Ask the windows to save. The main window exits after both acknowledge.
 pub fn request_quit(app: &AppHandle) {
-    let _ = app.emit("app-quit", ());
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(4));
-        handle.exit(0);
-    });
+    let _ = app.emit_to("main", "app-quit", ());
 }
 
 /// The tray menu. `daily` adds the today's-scratchpad entries (off in Settings → Layout).
@@ -163,13 +155,11 @@ pub fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
-/// Before an update installs: the updater ends the process abruptly, so save what
-/// a normal quit would (window position; the capture window's text). The main
-/// window flushes its own notes before calling this.
+/// Save window position before the updater ends the process. The front end
+/// has already flushed both editors and waited for their results.
 #[tauri::command]
 pub fn prepare_update(app: AppHandle) {
     use tauri_plugin_window_state::{AppHandleExt, StateFlags};
-    let _ = app.emit_to(CAPTURE, "flush-now", ());
     let _ = app.save_window_state(StateFlags::all() - StateFlags::VISIBLE);
 }
 

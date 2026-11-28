@@ -1,9 +1,9 @@
 import { useMemo, useRef } from 'react';
-import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, GitCompare, Inbox, Layers, Library, Pencil, Plus, Search, Tag, Trash2, HardDrive } from 'lucide-react';
+import { Archive, CalendarDays, Check, ChevronsUpDown, Clock, Cloud, Folder, GitCompare, Inbox, Layers, Library, Pencil, Plus, Search, Tag, Trash2, HardDrive } from 'lucide-react';
 import { createLibrary, renameLibrary, switchLibrary, useLibraries } from '../state/libraries';
 import { useSync } from '../persist/sync';
 import { deleteCollection, renameCollection, useCollections } from '../state/collections';
-import { describeFilter, filterNotes } from '../lib/collections';
+import { describeFilter, filterNotes, isLibraryNote } from '../lib/collections';
 import { openDaily } from '../lib/daily';
 import { useStore } from '../state/store';
 import { useMenu } from './ContextMenu';
@@ -14,7 +14,8 @@ import { useUi, type BrowserView } from './uiStore';
 
 const NAV: { view: BrowserView; icon: typeof Inbox; label: string; hint: string }[] = [
   { view: 'inbox', icon: Inbox, label: 'Inbox', hint: 'Closed scratchpads you never saved' },
-  { view: 'library', icon: Library, label: 'Library', hint: 'All your notes (not archived or in the Trash)' },
+  { view: 'library', icon: Library, label: 'Library', hint: 'All notes outside Trash' },
+  { view: 'groups', icon: Folder, label: 'Groups', hint: 'Browse, close, and reopen groups' },
   { view: 'recent', icon: Clock, label: 'Recently closed', hint: 'Ctrl+Shift+T reopens the last one' },
   { view: 'tags', icon: Tag, label: 'Tags', hint: 'Browse and manage tags' },
   { view: 'archive', icon: Archive, label: 'Archive', hint: 'Out of the way, still searchable' },
@@ -25,15 +26,15 @@ function useCounts(): Record<BrowserView, number> {
   const notes = useStore((s) => s.notes);
   const openIds = useStore((s) => s.openIds);
   const closed = useStore((s) => s.closedStack);
+  const groupCount = useStore((s) => Object.keys(s.groups).length);
   return useMemo(() => {
-    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0, collection: 0, group: 0 };
+    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0, collection: 0, group: 0, groups: groupCount };
     const open = new Set(openIds);
     const tags = new Set<string>();
     for (const n of Object.values(notes)) {
       if (n.status === 'scratch' && !open.has(n.id)) c.inbox++;
-      // The Library lists every note that isn't archived or in the Trash.
-      if ((n.status === 'library' || n.status === 'scratch') && !n.conflictOf) c.library++;
-      else if (n.status === 'archived') c.archive++;
+      if (isLibraryNote(n)) c.library++;
+      if (n.status === 'archived') c.archive++;
       else if (n.status === 'trashed') c.trash++;
       if (n.status !== 'trashed') n.tags.forEach((t) => tags.add(t.toLowerCase()));
       if (n.conflictOf && n.status !== 'trashed') c.conflicts++;
@@ -41,7 +42,7 @@ function useCounts(): Record<BrowserView, number> {
     c.recent = closed.filter((id) => notes[id] && notes[id].status !== 'trashed').length;
     c.tags = tags.size;
     return c;
-  }, [notes, openIds, closed]);
+  }, [notes, openIds, closed, groupCount]);
 }
 
 /** Saved Smart Collections, with live counts. Right-click to rename or delete. */
@@ -191,7 +192,7 @@ export function Sidebar() {
           </button>
         )}
         {NAV.filter(({ view: v }) => (v !== 'inbox' || showInbox) && (v !== 'recent' || showRecent)).map(({ view: v, icon: Icon, label, hint }) => (
-          <button key={v} className={`nav-row${view === v ? ' active' : ''}`} title={hint} onClick={() => setView(view === v ? null : v)}>
+          <button key={v} className={`nav-row${view === v || (v === 'groups' && view === 'group') ? ' active' : ''}`} title={hint} onClick={() => setView(view === v && !useUi.getState().viewKey ? null : v)}>
             <Icon size={15} />
             <span>{label}</span>
             {counts[v] > 0 && <span className="nav-count">{counts[v]}</span>}

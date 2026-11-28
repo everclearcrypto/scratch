@@ -1,4 +1,4 @@
-import { Columns2, LayoutTemplate, Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2, Hash } from 'lucide-react';
+import { Columns2, LayoutTemplate, Archive, BookMarked, ClipboardCopy, Copy, CopyPlus, FileCode, FileType2, StickyNote, Pencil, Pin, PinOff, X, XCircle, ArrowRightToLine, Layers, FileDown, History, Tag, Trash2, Hash, Link, Link2 } from 'lucide-react';
 import { useStore } from '../state/store';
 import { copyNoteAs, requestConvert, saveCopy } from '../lib/actions';
 import { saveAsTemplate } from '../state/templates';
@@ -8,6 +8,9 @@ import { useSettings } from '../state/settings';
 import { showsLineNumbers } from '../lib/notes';
 import { addDividerAfter, groupSubmenu } from './groupMenu';
 import { SeparatorHorizontal } from 'lucide-react';
+import { copyNoteLink } from '../lib/noteLinks';
+import { requestCaptureDestination } from '../lib/captureAppend';
+import { isTauri } from '../lib/platform';
 
 const I = 15;
 
@@ -71,6 +74,9 @@ export function noteMenu(id: string, where: 'tab' | 'sidebar'): MenuItem[] {
       onSelect: () => ui.setSaveDialog(id),
     },
     { label: 'Version history…', icon: <History size={I} />, shortcut: 'Ctrl+Shift+H', onSelect: () => ui.setHistory(id) },
+    { label: 'Copy note link', icon: <Link size={I} />, onSelect: () => void copyNoteLink(id) },
+    { label: 'Linked from…', icon: <Link2 size={I} />, onSelect: () => ui.setBacklinks(id) },
+    ...(isTauri && n.status === 'scratch' ? [{ label: 'Append to a note…', icon: <Layers size={I} />, onSelect: () => requestCaptureDestination(id) }] : []),
     { label: 'Save a copy as file…', icon: <FileDown size={I} />, shortcut: 'Ctrl+Shift+S', onSelect: () => void saveCopy(id) },
     { label: 'Duplicate', icon: <CopyPlus size={I} />, disabled: !n.loaded, onSelect: () => s.duplicate(id) },
     { label: 'Save as template…', icon: <LayoutTemplate size={I} />, onSelect: () => void saveAsTemplate(id) },

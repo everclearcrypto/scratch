@@ -10,7 +10,7 @@ use std::time::Duration;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
@@ -135,6 +135,29 @@ CREATE TABLE note_groups (
 );
 "#;
 
+/// v7: searchable attachment names and a derived index of outbound note links.
+const SCHEMA_V7: &str = r#"
+CREATE TABLE note_links (
+    source_id TEXT NOT NULL REFERENCES notes(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    target_link TEXT NOT NULL,
+    PRIMARY KEY (source_id, target_link)
+);
+CREATE INDEX note_links_target ON note_links(target_link, source_id);
+CREATE TABLE capture_appends (
+    source_id TEXT PRIMARY KEY,
+    destination_id TEXT NOT NULL
+);
+
+ALTER TABLE notes_fts RENAME TO notes_fts_v6;
+CREATE VIRTUAL TABLE notes_fts USING fts5(
+    id UNINDEXED, title, body, tags, attachments,
+    tokenize = 'unicode61 remove_diacritics 2'
+);
+INSERT INTO notes_fts (id, title, body, tags, attachments)
+    SELECT id, title, body, tags, '' FROM notes_fts_v6;
+DROP TABLE notes_fts_v6;
+"#;
+
 /// Field groups that merge independently during sync.
 pub const GROUPS: [&str; 5] = ["content", "title", "status", "tags", "style"];
 
@@ -192,6 +215,10 @@ pub fn migrate(conn: &Connection, path: Option<&Path>) -> Result<(), String> {
     }
     if version < 6 {
         tx.execute_batch(SCHEMA_V6).map_err(|e| format!("schema v6: {e}"))?;
+    }
+    if version < 7 {
+        tx.execute_batch(SCHEMA_V7).map_err(|e| format!("schema v7: {e}"))?;
+        backfill_content_index(&tx).map_err(|e| format!("schema v7 index: {e}"))?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
@@ -358,11 +385,45 @@ pub(crate) fn set_note_tags(tx: &Transaction<'_>, note_id: &str, tags: &[String]
     Ok(())
 }
 
-pub(crate) fn index_note(tx: &Transaction<'_>, id: &str, title: &str, body: &str, tags: &str) -> rusqlite::Result<()> {
+fn index_note_links(tx: &Transaction<'_>, id: &str, links: &std::collections::BTreeSet<String>) -> rusqlite::Result<()> {
+    tx.execute("DELETE FROM note_links WHERE source_id = ?1", [id])?;
+    let mut insert = tx.prepare_cached("INSERT INTO note_links (source_id, target_link) VALUES (?1, ?2)")?;
+    for link in links {
+        insert.execute(params![id, link])?;
+    }
+    Ok(())
+}
+
+fn backfill_content_index(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    let mut stmt = tx.prepare(
+        "SELECT id, format, content FROM notes
+         WHERE instr(content, 'scratch-note://') > 0 OR (format = 'rich' AND instr(content, 'fileAttachment') > 0)",
+    )?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let (id, format, content): (String, String, String) = (row.get(0)?, row.get(1)?, row.get(2)?);
+        let index = crate::content_index::extract(&format, &content);
+        index_note_links(tx, &id, &index.links)?;
+        let names = index.filenames.into_iter().collect::<Vec<_>>().join("\n");
+        tx.execute("UPDATE notes_fts SET attachments = ?2 WHERE id = ?1", params![id, names])?;
+    }
+    Ok(())
+}
+
+pub(crate) fn index_note(
+    tx: &Transaction<'_>, id: &str, title: &str, body: &str, tags: &str, changed_content: Option<(&str, &str)>,
+) -> rusqlite::Result<()> {
+    let attachments = if let Some((format, content)) = changed_content {
+        let index = crate::content_index::extract(format, content);
+        index_note_links(tx, id, &index.links)?;
+        index.filenames.into_iter().collect::<Vec<_>>().join("\n")
+    } else {
+        tx.query_row("SELECT attachments FROM notes_fts WHERE id = ?1", [id], |r| r.get(0)).optional()?.unwrap_or_default()
+    };
     tx.execute("DELETE FROM notes_fts WHERE id = ?1", [id])?;
     tx.execute(
-        "INSERT INTO notes_fts (id, title, body, tags) VALUES (?1, ?2, ?3, ?4)",
-        params![id, title, body, tags],
+        "INSERT INTO notes_fts (id, title, body, tags, attachments) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![id, title, body, tags, attachments],
     )?;
     Ok(())
 }
@@ -491,7 +552,7 @@ pub(crate) fn insert_conflict_copy(
         params![copy_id, title, format, content, plain, now, content.contains("\"type\":\"image\"") as i64, clocks, of, device],
     )?;
     if n > 0 {
-        index_note(tx, copy_id, title, plain, "")?;
+        index_note(tx, copy_id, title, plain, "", Some((format, content)))?;
     }
     Ok(n > 0)
 }
@@ -613,7 +674,10 @@ pub fn save_notes(conn: &mut Connection, notes: &[NoteSave], now: i64) -> rusqli
         )?;
         set_note_tags(&tx, &n.id, &n.tags, now)?;
         let title = if n.search_title.is_empty() { n.title.clone().unwrap_or_default() } else { n.search_title.clone() };
-        index_note(&tx, &n.id, &title, &n.plain_text, &n.tags.join(" "))?;
+        let changed_content = n.content.as_deref()
+            .filter(|content| prev.as_ref().is_none_or(|old| *content != old.content || n.format != old.format))
+            .map(|content| (n.format.as_str(), content));
+        index_note(&tx, &n.id, &title, &n.plain_text, &n.tags.join(" "), changed_content)?;
         out.hlcs.insert(n.id.clone(), clocks.get("content").cloned().unwrap_or_default());
     }
     tx.commit()?;
@@ -974,6 +1038,7 @@ pub struct SearchHit {
     pub id: String,
     /// Body excerpt; matches wrapped in \u{1} … \u{2}.
     pub snippet: String,
+    pub attachment_match: bool,
 }
 
 /// Turn what the user typed into a safe FTS5 query: every word must match,
@@ -981,9 +1046,8 @@ pub struct SearchHit {
 pub fn fts_query(input: &str) -> Option<String> {
     let terms: Vec<String> = input
         .split_whitespace()
-        .map(|w| w.chars().filter(|c| c.is_alphanumeric() || *c == '#' || *c == '\'' || *c == '-').collect::<String>())
-        .map(|w| w.trim_matches(|c| c == '-' || c == '\'').to_string())
-        .filter(|w| !w.is_empty())
+        .map(|w| w.chars().filter(|c| c.is_alphanumeric() || matches!(*c, '#' | '\'' | '-' | '.' | '_')).collect::<String>())
+        .filter(|w| w.chars().any(char::is_alphanumeric))
         .map(|w| format!("\"{}\"*", w.replace('"', "")))
         .collect();
     if terms.is_empty() { None } else { Some(terms.join(" ")) }
@@ -992,18 +1056,35 @@ pub fn fts_query(input: &str) -> Option<String> {
 pub fn search(conn: &Connection, query: &str, include_archived: bool, include_trashed: bool, limit: i64) -> rusqlite::Result<Vec<SearchHit>> {
     let Some(q) = fts_query(query) else { return Ok(vec![]) };
     conn.prepare(
-        "SELECT f.id, snippet(notes_fts, 2, char(1), char(2), '…', 14)
+        "SELECT f.id,
+                CASE WHEN instr(highlight(notes_fts, 4, char(1), char(2)), char(1)) > 0
+                     THEN snippet(notes_fts, 4, char(1), char(2), '…', 16)
+                     ELSE snippet(notes_fts, 2, char(1), char(2), '…', 14) END,
+                instr(highlight(notes_fts, 4, char(1), char(2)), char(1)) > 0
          FROM notes_fts f JOIN notes n ON n.id = f.id
          WHERE notes_fts MATCH ?1
            AND (n.status != 'archived' OR ?2)
            AND (n.status != 'trashed' OR ?3)
-         ORDER BY bm25(notes_fts, 0.0, 8.0, 1.0, 4.0)
+         ORDER BY bm25(notes_fts, 0.0, 8.0, 1.0, 4.0, 3.0)
          LIMIT ?4",
     )?
     .query_map(params![q, include_archived, include_trashed, limit], |r| {
-        Ok(SearchHit { id: r.get(0)?, snippet: r.get(1)? })
+        Ok(SearchHit { id: r.get(0)?, snippet: r.get(1)?, attachment_match: r.get(2)? })
     })?
     .collect()
+}
+
+/// One source per matching note, even if it links to more than one target.
+pub fn list_backlinks(conn: &Connection, targets: &[String]) -> rusqlite::Result<Vec<String>> {
+    let targets = serde_json::to_string(targets).map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
+    conn.prepare(
+        "SELECT DISTINCT n.id
+         FROM json_each(?1) AS wanted
+         JOIN note_links l ON l.target_link = wanted.value
+         JOIN notes n ON n.id = l.source_id
+         WHERE n.status != 'trashed'
+         ORDER BY n.updated_at DESC, n.id",
+    )?.query_map([targets], |row| row.get(0))?.collect()
 }
 
 // ───────────────────────────── Key/value ─────────────────────────────
@@ -1075,6 +1156,95 @@ mod tests {
         let contents = load_contents(&c, &["a".into(), "missing".into()]).unwrap();
         assert_eq!(contents.get("a").map(String::as_str), Some("hello"));
         assert!(!contents.contains_key("missing"));
+    }
+
+    #[test]
+    fn indexes_links_and_attachment_filenames_and_updates_them_with_content() {
+        let mut c = mem();
+        c.pragma_update(None, "foreign_keys", "ON").unwrap();
+        let target = "scratch-note://personal/target".to_string();
+        let other = "scratch-note://work/target".to_string();
+        let document = r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Brief","marks":[{"type":"link","attrs":{"href":"scratch-note://personal/target"}}]}]},{"type":"fileAttachment","attrs":{"name":"Budget.Q4_Review.xlsx"}}]}"#;
+        let mut rich = note("rich", Some(document));
+        rich.format = "rich".into();
+        rich.plain_text = "Brief".into();
+        save_notes(&mut c, &[note("target", Some("Target")), rich.clone(), note("plain", Some("(scratch-note://personal/target)"))], 2_000).unwrap();
+
+        assert_eq!(list_backlinks(&c, &[target.clone(), other]).unwrap(), vec!["plain", "rich"]);
+        let found = search(&c, "Budget.Q4_Review.xlsx", false, false, 5).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id, "rich");
+        assert!(found[0].attachment_match);
+        assert!(found[0].snippet.contains("Budget.Q4_Review.xlsx"));
+
+        rich.content = None; // metadata-only save keeps derived fields
+        rich.title = Some("Renamed".into());
+        save_notes(&mut c, &[rich.clone()], 3_000).unwrap();
+        assert_eq!(search(&c, "Review.xlsx", false, false, 5).unwrap().len(), 1);
+        delete_notes(&mut c, &["target".into()], 3_500).unwrap();
+        assert_eq!(list_backlinks(&c, &[target.clone()]).unwrap().len(), 2);
+
+        rich.content = Some(r#"{"type":"doc","content":[{"type":"paragraph"}]}"#.into());
+        rich.plain_text.clear();
+        save_notes(&mut c, &[rich], 4_000).unwrap();
+        assert!(search(&c, "Budget", false, false, 5).unwrap().is_empty());
+        assert_eq!(list_backlinks(&c, &[target.clone()]).unwrap(), vec!["plain"]);
+        delete_notes(&mut c, &["plain".into()], 5_000).unwrap();
+        assert!(list_backlinks(&c, &[target]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn migrates_v6_and_backfills_derived_content() {
+        let c = Connection::open_in_memory().unwrap();
+        for schema in [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6] {
+            c.execute_batch(schema).unwrap();
+        }
+        c.pragma_update(None, "user_version", 6).unwrap();
+        let body = "scratch-note://personal/old-target";
+        c.execute(
+            "INSERT INTO notes (id, format, content, plain_text, status, created_at, updated_at, opened_at)
+             VALUES ('old', 'plain', ?1, ?1, 'scratch', 0, 0, 0)", [body],
+        ).unwrap();
+        c.execute("INSERT INTO notes_fts (id, title, body, tags) VALUES ('old', 'Old title', ?1, '')", [body]).unwrap();
+        migrate(&c, None).unwrap();
+        assert_eq!(list_backlinks(&c, &[body.into()]).unwrap(), vec!["old"]);
+        assert_eq!(search(&c, "old title", false, false, 5).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn appending_is_atomic_and_a_retry_does_not_duplicate_content() {
+        let mut c = mem();
+        save_notes(&mut c, &[note("capture", Some("new text")), note("destination", Some("old text"))], 1_000).unwrap();
+        assert!(crate::capture_append::append(&mut c, "capture", "missing", 1_100).is_err());
+        assert_eq!(load_stored(&c, "capture").unwrap().unwrap().status, "scratch");
+
+        crate::capture_append::append(&mut c, "capture", "destination", 2_000).unwrap();
+        crate::capture_append::append(&mut c, "capture", "destination", 3_000).unwrap();
+        assert_eq!(load_stored(&c, "destination").unwrap().unwrap().content, "old text\n\nnew text");
+        assert_eq!(load_stored(&c, "capture").unwrap().unwrap().status, "trashed");
+        assert_eq!(revs(&c), vec![("before-append".into(), "old text".into())]);
+    }
+
+    #[test]
+    fn media_capture_keeps_its_file_and_does_not_modify_a_plain_destination() {
+        let mut c = mem();
+        let attachment = r#"{"type":"doc","content":[{"type":"fileAttachment","attrs":{"name":"Spec Sheet.pdf"}}]}"#;
+        let mut source = note("capture", Some(attachment));
+        source.format = "rich".into();
+        source.plain_text.clear();
+        let mut rich = note("rich", Some(r#"{"type":"doc","content":[{"type":"paragraph"}]}"#));
+        rich.format = "rich".into();
+        rich.plain_text.clear();
+        save_notes(&mut c, &[source, rich, note("plain", Some("notes"))], 1_000).unwrap();
+
+        assert!(crate::capture_append::append(&mut c, "capture", "plain", 2_000).is_err());
+        assert_eq!(load_stored(&c, "plain").unwrap().unwrap().content, "notes");
+        assert_eq!(load_stored(&c, "capture").unwrap().unwrap().content, attachment);
+        crate::capture_append::append(&mut c, "capture", "rich", 3_000).unwrap();
+        let matches = search(&c, "Spec Sheet.pdf", false, false, 5).unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].id, "rich");
+        assert!(matches[0].attachment_match);
     }
 
     #[test]
@@ -1271,7 +1441,7 @@ mod tests {
         assert_eq!(idx[0].line_numbers, Some(true));
         assert_eq!(load_contents(&c, &["old".into()]).unwrap()["old"], "kept text");
         assert!(list_groups(&c).unwrap().is_empty());
-        assert!(path.with_extension("pre-v6.bak").exists());
+        assert!(path.with_extension(format!("pre-v{SCHEMA_VERSION}.bak")).exists());
         drop(c);
         let _ = std::fs::remove_dir_all(&dir);
     }

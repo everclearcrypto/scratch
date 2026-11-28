@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Maximize2, X } from 'lucide-react';
+import type { EditorView } from '@tiptap/pm/view';
+import { FolderInput, Maximize2, X } from 'lucide-react';
 import { richExtensions } from '../editor/extensions';
 import { droppedFiles, insertFiles, stripRemoteImages } from '../editor/images';
 import { toSave } from '../persist/autosave';
 import { backend } from '../persist/backend';
 import { initSettings, useSettings } from '../state/settings';
-import { newId } from '../lib/notes';
+import { isEffectivelyEmpty, newId } from '../lib/notes';
 import type { Note } from '../types';
 import { Logo } from '../components/Logo';
 import { isTauri } from '../lib/platform';
@@ -48,9 +49,19 @@ export function CaptureApp() {
   const note = useRef<Note>(freshNote());
   const stored = useRef(false); // a database row exists for this capture
   const timer = useRef<number | undefined>(undefined);
+  const libraryId = useRef<string | null>(null);
+  const saves = useRef(Promise.resolve(true));
+  const pendingFiles = useRef(new Set<Promise<void>>());
+  const finishing = useRef(false);
   const [status, setStatus] = useState<'empty' | 'saving' | 'saved' | 'error'>('empty');
   const shortcut = useSettings((s) => s.captureShortcut);
   const extensions = useMemo(() => richExtensions(), []);
+  const addFiles = (view: EditorView, files: File[], position?: number) => {
+    const job = insertFiles(view, files, position, () => setStatus('error')).finally(() => {
+      pendingFiles.current.delete(job);
+    });
+    pendingFiles.current.add(job);
+  };
 
   const editor = useEditor({
     extensions,
@@ -63,14 +74,14 @@ export function CaptureApp() {
         const files = droppedFiles(event.clipboardData?.files);
         if (!files.length) return false;
         event.preventDefault();
-        void insertFiles(view, files);
+        addFiles(view, files);
         return true;
       },
       handleDrop: (view, event, _s, moved) => {
         const files = droppedFiles(event.dataTransfer?.files);
         if (moved || !files.length) return false;
         event.preventDefault();
-        void insertFiles(view, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+        addFiles(view, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
         return true;
       },
     },
@@ -81,71 +92,96 @@ export function CaptureApp() {
   });
 
   /** Write the capture to the database (or remove it again if it was emptied). */
-  const save = useCallback(async () => {
+  const save = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
-    if (!editor) return;
-    const text = editor.getText({ blockSeparator: '\n' });
-    const empty = !text.trim() && !JSON.stringify(editor.getJSON()).includes('"type":"image"') && !JSON.stringify(editor.getJSON()).includes('fileAttachment');
-    try {
-      if (empty) {
-        if (stored.current) await backend.deleteNotes([note.current.id]);
-        stored.current = false;
-        setStatus('empty');
-        return;
+    const write = saves.current.then(async () => {
+      if (!editor) return false;
+      try {
+        await Promise.all(pendingFiles.current);
+        const draft = { ...note.current, rich: editor.getJSON(), plain: editor.getText({ blockSeparator: '\n' }), updatedAt: Date.now() };
+        if (isEffectivelyEmpty(draft)) {
+          if (stored.current) await backend.deleteNotes([note.current.id], libraryId.current ?? undefined);
+          stored.current = false;
+          setStatus('empty');
+          return true;
+        }
+        setStatus('saving');
+        libraryId.current ??= (await backend.listLibraries()).active;
+        await backend.saveNotes([toSave(draft)], libraryId.current);
+        note.current = draft;
+        stored.current = true;
+        setStatus('saved');
+        return true;
+      } catch {
+        setStatus('error');
+        return false;
       }
-      setStatus('saving');
-      note.current = { ...note.current, rich: editor.getJSON(), plain: text, updatedAt: Date.now() };
-      await backend.saveNotes([toSave(note.current)]);
-      stored.current = true;
-      setStatus('saved');
-    } catch {
-      setStatus('error');
-    }
+    });
+    saves.current = write;
+    return write;
   }, [editor]);
 
   /** Save, hand the note to the main window, reset for next time, hide. */
   const finish = useCallback(
-    async (expand: boolean) => {
-      await save();
-      if (stored.current) {
-        const { emitTo } = await import('@tauri-apps/api/event');
-        await emitTo('main', 'capture-saved', { id: note.current.id, expand });
+    async (action: 'close' | 'open' | 'append') => {
+      if (finishing.current || !editor) return;
+      finishing.current = true;
+      editor.setEditable(false, false);
+      try {
+        if (!(await save())) return;
+        if (stored.current) {
+          const { emitTo } = await import('@tauri-apps/api/event');
+          await emitTo('main', 'capture-saved', {
+            id: note.current.id, libraryId: libraryId.current, expand: action === 'open', append: action === 'append',
+          });
+        }
+        if (action !== 'close') await invoke('show_main_window');
+        note.current = freshNote();
+        libraryId.current = null;
+        stored.current = false;
+        setStatus('empty');
+        editor.commands.clearContent(false);
+        await invoke('hide_capture');
+      } catch {
+        setStatus('error');
+      } finally {
+        editor.setEditable(true, false);
+        finishing.current = false;
       }
-      if (expand) await invoke('show_main_window');
-      note.current = freshNote();
-      stored.current = false;
-      setStatus('empty');
-      editor?.commands.clearContent();
-      await invoke('hide_capture');
     },
     [editor, save],
   );
 
   useEffect(() => {
     let off: (() => void)[] = [];
-    if (!isTauri) return; // browser preview: no app events
+    let disposed = false;
+    if (!isTauri || !editor) return;
     void (async () => {
-      const { listen } = await import('@tauri-apps/api/event');
-      off = await Promise.all([
+      const { emitTo, listen } = await import('@tauri-apps/api/event');
+      const listeners = await Promise.all([
         listen('capture-open', () => requestAnimationFrame(() => editor?.commands.focus('end'))),
-        listen('capture-close', () => void finish(false)),
+        listen('capture-close', () => void finish('close')),
         listen('settings-changed', () => void initSettings()),
-        listen('app-quit', () => void save()),
-        listen('flush-now', () => void save()), // an update is about to install
+        listen<{ requestId: string }>('flush-now', async ({ payload }) => {
+          const ok = await save();
+          await emitTo('main', 'capture-flush-result', { requestId: payload.requestId, ok });
+        }),
       ]);
+      if (disposed) listeners.forEach((unlisten) => unlisten());
+      else off = listeners;
     })();
-    return () => off.forEach((f) => f());
+    return () => { disposed = true; off.forEach((f) => f()); };
   }, [editor, finish, save]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        void finish(false);
+        void finish('close');
       } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        void finish(true);
+        void finish('open');
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -160,10 +196,13 @@ export function CaptureApp() {
           Quick capture
         </span>
         <span className="grow" data-tauri-drag-region />
-        <button className="icon-btn small" title="Open in Scratch (Ctrl+Enter)" onClick={() => void finish(true)}>
+        <button className="icon-btn small" title="Append to a note…" onClick={() => void finish('append')}>
+          <FolderInput size={14} />
+        </button>
+        <button className="icon-btn small" title="Open in Scratch (Ctrl+Enter)" onClick={() => void finish('open')}>
           <Maximize2 size={14} />
         </button>
-        <button className="icon-btn small" title="Save & close (Esc)" onClick={() => void finish(false)}>
+        <button className="icon-btn small" title="Save & close (Esc)" onClick={() => void finish('close')}>
           <X size={15} />
         </button>
       </header>

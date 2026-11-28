@@ -28,12 +28,15 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Bulk organization and Focus mode (0.12.0).** Apply tags and move notes into groups from the Library. Toggle Focus mode to write in one pane and restore your workspace afterward.
 
+- **Groups and navigation (0.13.0).** Close and reopen groups from a dedicated view, navigate back and forward through notes and views, and remove tags from selected notes in the Library.
+
+- **Note links and capture destinations.** Links use note IDs within a library, with a Linked from panel and deletion warnings. Quick Capture, clipboard and web clips can append to an existing note. Global search includes attachment filenames.
+
 - **Web clipper (0.9.0).** Browser extension for Chromium browsers and Firefox over native messaging; selection, image, link and page clips become background tabs; clips queue safely when Scratch is closed and start it in the tray.
 
 ## Next
 
-- Internal note links and a Linked from panel.
-- Capture destinations, attachment filename search, and an optional on-demand OCR add-on.
+- Optional on-demand OCR add-on for images.
 - **Clipper, later:** simplified-article and screenshot modes, choosing tags in the popup, a recipe mode (ingredients and steps), Firefox signing so it stays installed.
 - **Mobile companion** (reads/writes the same Google Drive sync files).
 - Proper "copy image" action in the image menu.

@@ -8,6 +8,7 @@ import { showsLineNumbers } from './notes';
 import { attachFiles, copyNoteAs, openFiles, requestConvert, saveCopy } from './actions';
 import { insertTimestamp, newNoteFromClipboard, openDaily } from './daily';
 import { newFromTemplate, saveAsTemplate, useTemplates } from '../state/templates';
+import { copyNoteLink } from './noteLinks';
 
 export interface Command {
   id: string;
@@ -36,13 +37,14 @@ export function allCommands(): Command[] {
     { id: 'new-plain', label: 'New plain-text note', group: 'Notes', shortcut: 'Ctrl+Shift+N', run: () => s.newNote('plain') },
     ...(settings.showToday ? [{ id: 'daily', label: "Open today's scratchpad", group: 'Notes', shortcut: 'Ctrl+Shift+D', keywords: 'daily journal date', run: () => void openDaily() }] : []),
     { id: 'clip', label: 'New note from clipboard', group: 'Notes', keywords: 'paste', run: () => void newNoteFromClipboard() },
+    ...(isTauri ? [{ id: 'clip-append', label: 'Append clipboard to a note…', group: 'Notes', keywords: 'capture paste', run: () => void newNoteFromClipboard(true) }] : []),
     { id: 'reopen', label: 'Reopen last closed note', group: 'Notes', shortcut: 'Ctrl+Shift+T', keywords: 'undo close', run: () => s.reopenClosed() },
     { id: 'jump', label: 'Jump to a note…', group: 'Notes', shortcut: 'Ctrl+P', keywords: 'switch open find', run: () => s.setSwitcher(true) },
     { id: 'search', label: 'Search all notes', group: 'Notes', shortcut: 'Ctrl+Shift+F', keywords: 'find full text', run: () => ui.setView('search') },
     { id: 'open-files', label: 'Open .txt / .md files…', group: 'Notes', shortcut: 'Ctrl+O', keywords: 'import', run: () => void openFiles() },
     { id: 'import-npp', label: 'Import Notepad++ tabs…', group: 'Notes', keywords: 'notepad', run: () => ui.setImport(true) },
     ...useTemplates.getState().list.map((t) => ({ id: `tpl-${t.id}`, label: `New from template: ${t.name}`, group: 'Notes', keywords: 'template', run: () => newFromTemplate(t.id) })),
-    ...(['inbox', 'library', 'recent', 'tags', 'archive', 'trash'] as const).filter((v) => (v !== 'inbox' || settings.showInbox) && (v !== 'recent' || settings.showRecent)).map((v) => ({
+    ...(['inbox', 'library', 'groups', 'recent', 'tags', 'archive', 'trash'] as const).filter((v) => (v !== 'inbox' || settings.showInbox) && (v !== 'recent' || settings.showRecent)).map((v) => ({
       id: `view-${v}`,
       label: `Show ${v === 'recent' ? 'Recently closed' : v[0].toUpperCase() + v.slice(1)}`,
       group: 'Go to',
@@ -56,6 +58,12 @@ export function allCommands(): Command[] {
       { id: 'save-lib', label: note.status === 'library' ? 'Edit title & tags…' : 'Save to Library…', group: 'This note', shortcut: 'Ctrl+S', keywords: 'tag rename keep', run: withNote((id) => ui.setSaveDialog(id)) },
       { id: 'rename', label: 'Rename note', group: 'This note', shortcut: 'F2', run: withNote((id) => s.setRenaming({ id, where: settings.showTabs ? 'tab' : 'sidebar' })) },
       { id: 'history', label: 'Version history…', group: 'This note', shortcut: 'Ctrl+Shift+H', keywords: 'restore undo revisions', run: withNote((id) => ui.setHistory(id)) },
+      { id: 'link-note', label: 'Insert note link…', group: 'This note', keywords: 'internal link reference', run: withNote((id) => {
+        ui.setView(null);
+        ui.setNoteLinkSource(id);
+      }) },
+      { id: 'copy-note-link', label: 'Copy note link', group: 'This note', run: withNote((id) => void copyNoteLink(id)) },
+      { id: 'backlinks', label: 'Linked from…', group: 'This note', keywords: 'backlinks references', run: withNote((id) => ui.setBacklinks(id)) },
       { id: 'find', label: 'Find in note', group: 'This note', shortcut: 'Ctrl+F', run: () => ui.openFind('find') },
       { id: 'replace', label: 'Find & replace', group: 'This note', shortcut: 'Ctrl+H', run: () => ui.openFind('replace') },
       { id: 'pin', label: note.pinned ? 'Unpin tab' : 'Pin tab', group: 'This note', run: withNote((id) => s.togglePin(id)) },

@@ -12,6 +12,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { ImportDialog } from './components/ImportDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { BulkTagDialog } from './components/BulkTagDialog';
+import { Backlinks } from './components/Backlinks';
 import { VersionHistory } from './components/VersionHistory';
 import { useUi } from './components/uiStore';
 import { ConfirmDialog, Lightbox, PromptDialog } from './components/Overlays';
@@ -20,6 +21,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { UpdateDialog } from './components/UpdateDialog';
 import { ChangelogDialog } from './components/ChangelogDialog';
 import { insertTimestamp, openDaily } from './lib/daily';
+import { navigateHistory } from './state/navigation';
 
 function useGlobalShortcuts() {
   useEffect(() => {
@@ -29,10 +31,12 @@ function useGlobalShortcuts() {
       const settings = useSettings.getState();
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      const dialogOpen = ui.saveDialogId || ui.bulkTagIds || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.prompt || ui.lightbox;
+      const dialogOpen = ui.saveDialogId || ui.bulkTagIds || ui.noteLinkSourceId || ui.appendSourceId || ui.backlinksId || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.prompt || ui.lightbox;
       const browsing = ui.view && !ui.focusMode;
       let handled = true;
-      if (ctrl && !e.shiftKey && k === 'n') {
+      if (e.altKey && !ctrl && !e.shiftKey && !dialogOpen && !s.switcherOpen && !ui.paletteOpen && (k === 'arrowleft' || k === 'arrowright')) {
+        navigateHistory(k === 'arrowleft' ? -1 : 1);
+      } else if (ctrl && !e.shiftKey && k === 'n') {
         ui.setView(null);
         s.newNote();
       } else if (ctrl && e.shiftKey && k === 'n') {
@@ -120,6 +124,7 @@ export default function App() {
       <ImportDialog />
       <SaveDialog />
       <BulkTagDialog />
+      <Backlinks />
       <VersionHistory />
       <ConfirmDialog />
       <PromptDialog />

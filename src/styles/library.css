@@ -350,6 +350,13 @@ select {
   gap: 6px;
   padding: 0 16px 10px 20px;
 }
+.bulk-tag-options {
+  display: grid;
+  gap: 8px;
+  max-height: 250px;
+  overflow: auto;
+  padding: 3px;
+}
 .filter-tag {
   display: flex;
   align-items: center;

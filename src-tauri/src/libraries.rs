@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::fsutil::atomic_write;
 use crate::{db, AppState};
@@ -121,7 +121,11 @@ pub fn rename_library(state: State<'_, AppState>, id: String, name: String) -> R
 
 /// Close the current library's database and open another. The UI reloads after.
 #[tauri::command]
-pub fn switch_library(state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub fn switch_library(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let _operation = state.library_operation.try_lock().map_err(|_| "Sync is in progress. Wait for it to finish before switching libraries.")?;
+    if app.get_webview_window(crate::system::CAPTURE).is_some_and(|window| window.is_visible().unwrap_or(false)) {
+        return Err("Save or close Quick Capture before switching libraries.".into());
+    }
     let mut r = load_registry(&state.data_dir);
     if !r.libraries.iter().any(|l| l.id == id) {
         return Err("no such library".into());
@@ -131,11 +135,13 @@ pub fn switch_library(state: State<'_, AppState>, id: String) -> Result<(), Stri
     let conn = db::open(&dir.join("notes.db"))?;
     {
         let mut guard = state.db.lock().map_err(|_| "database lock poisoned")?;
+        let mut library = state.library.write().map_err(|_| "library lock poisoned")?;
+        r.active = id.clone();
+        save_registry(&state.data_dir, &r)?;
         *guard = conn;
-        *state.library.write().map_err(|_| "library lock poisoned")? = (id.clone(), dir);
+        *library = (id, dir);
     }
-    r.active = id;
-    save_registry(&state.data_dir, &r)
+    Ok(())
 }
 
 #[cfg(test)]

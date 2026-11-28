@@ -4,7 +4,10 @@ import { useUi } from '../components/uiStore';
 import { appendClipboardToDaily, newNoteFromClipboard, openDaily } from '../lib/daily';
 import type { Note } from '../types';
 import type { NoteRow } from './backend';
-import { flushAll, knownHlc, useSaveStatus } from './autosave';
+import { flushRequired, knownHlc } from './autosave';
+import { flushCapture } from './captureSave';
+import { requestCaptureDestination } from '../lib/captureAppend';
+import { useLibraries } from '../state/libraries';
 
 // Main-window side of Windows integration: tray actions, notes arriving from
 // the quick-capture window, close/minimise to tray, and quitting safely.
@@ -25,8 +28,14 @@ export async function registerCaptureShortcut(): Promise<string | null> {
 }
 
 async function quit() {
-  await flushAll();
-  await invoke('quit_app');
+  try {
+    await flushRequired();
+    await flushCapture();
+    await invoke('quit_app');
+  } catch (error) {
+    useStore.getState().showToast(`Scratch stayed open: ${String(error)}`, 'error');
+    await invoke('show_main_window').catch(() => {});
+  }
 }
 
 function rowToNote(r: NoteRow, content: string): Note {
@@ -100,31 +109,31 @@ export async function startSystem() {
   });
 
   // A note finished in the quick-capture window: open it here as a tab.
-  await listen<{ id: string; expand: boolean }>('capture-saved', async (e) => {
+  await listen<{ id: string; expand: boolean; append?: boolean; libraryId?: string }>('capture-saved', async (e) => {
+    if (e.payload.libraryId && e.payload.libraryId !== useLibraries.getState().active) return;
     const found = await invoke<[NoteRow, string] | null>('get_note', { id: e.payload.id });
     if (!found) return;
     const [row, content] = found;
     if (row.contentHlc) knownHlc.set(row.id, row.contentHlc);
     useStore.getState().insertNote(rowToNote(row, content), e.payload.expand);
-    if (e.payload.expand) useUi.getState().setView(null);
+    if (e.payload.append) requestCaptureDestination(row.id);
+    else if (e.payload.expand) useUi.getState().setView(null);
     else useStore.getState().showToast('Quick note added');
   });
 
   await listen('app-quit', () => void quit());
 
   // Close button: keep running in the tray (asks once), or quit.
-  let warnedUnsaved = false;
   await win.onCloseRequested(async (event) => {
-    await flushAll();
-    if (useSaveStatus.getState().state === 'error' && !warnedUnsaved) {
-      warnedUnsaved = true;
-      event.preventDefault();
-      useStore.getState().showToast("Your latest changes couldn't be saved. Close again to quit anyway.", 'error');
+    event.preventDefault();
+    try {
+      await flushRequired();
+    } catch (error) {
+      useStore.getState().showToast(`Scratch stayed open: ${String(error)}`, 'error');
       return;
     }
     const pref = useSettings.getState().closeToTray;
-    if (pref === false) return; // window closes → app exits
-    event.preventDefault();
+    if (pref === false) { await quit(); return; }
     if (pref === true) {
       await invoke('hide_main');
       return;

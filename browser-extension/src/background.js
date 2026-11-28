@@ -150,6 +150,7 @@ async function clip(kind, tab, info = {}) {
       clipData = { kind: 'link', url: page?.url || tab.url, title: page?.title || tab.title };
     }
     clipData.clippedAt = Date.now();
+    if (info.append === true) clipData.append = true;
     await send({ type: 'clip', clip: clipData });
     await flash(tabId, true);
     return { ok: true };
@@ -174,7 +175,7 @@ api.commands?.onCommand.addListener(async (command, tab) => {
 // The popup asks the background to do the work (it closes as soon as focus moves).
 api.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg?.type === 'ping') ping().then((r) => reply({ ok: true, version: r.version }), (e) => reply({ ok: false, error: String(e.message || e) }));
-  else if (msg?.type === 'clip') clip(msg.kind, msg.tab).then(reply);
+  else if (msg?.type === 'clip') clip(msg.kind, msg.tab, { append: msg.append === true }).then(reply);
   else return false;
   return true; // reply asynchronously
 });

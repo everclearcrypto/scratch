@@ -1,6 +1,17 @@
 import { create } from 'zustand';
+import { EMPTY_FILTER, type NoteFilter } from '../lib/collections';
+import { useCollections } from '../state/collections';
 
-export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts' | 'collection' | 'group';
+export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts' | 'collection' | 'group' | 'groups';
+
+export interface BrowserOptions {
+  filter: NoteFilter;
+  sort: 'updated' | 'created' | 'opened' | 'title';
+  withArchived: boolean;
+  withTrash: boolean;
+}
+
+const BROWSER_DEFAULTS: BrowserOptions = { filter: EMPTY_FILTER, sort: 'updated', withArchived: true, withTrash: false };
 
 export interface ConfirmRequest {
   title: string;
@@ -31,8 +42,13 @@ export const useUi = create<{
   view: BrowserView | null;
   /** Tag name, collection ID, or group ID, depending on the view. */
   viewKey: string | null;
+  browserOptions: BrowserOptions;
   focusMode: boolean;
   bulkTagIds: string[] | null;
+  bulkTagMode: 'add' | 'remove';
+  noteLinkSourceId: string | null;
+  appendSourceId: string | null;
+  backlinksId: string | null;
   /** Note whose Save to Library / tags dialog is open. */
   saveDialogId: string | null;
   /** Note whose tags are being edited in place (tag bar under the toolbar). */
@@ -53,9 +69,14 @@ export const useUi = create<{
   lightbox: string | null;
   setSettings: (open: boolean) => void;
   setImport: (open: boolean) => void;
-  setView: (view: BrowserView | null, key?: string | null) => void;
+  setView: (view: BrowserView | null, key?: string | null, options?: BrowserOptions) => void;
+  setBrowserOptions: (patch: Partial<BrowserOptions>) => void;
+  setBrowserFilter: (patch: Partial<NoteFilter>) => void;
   toggleFocusMode: () => void;
-  setBulkTagIds: (ids: string[] | null) => void;
+  setBulkTagIds: (ids: string[] | null, mode?: 'add' | 'remove') => void;
+  setNoteLinkSource: (id: string | null) => void;
+  setAppendSource: (id: string | null) => void;
+  setBacklinks: (id: string | null) => void;
   setSaveDialog: (id: string | null) => void;
   setTagEdit: (id: string | null) => void;
   setChangelog: (open: boolean) => void;
@@ -73,8 +94,13 @@ export const useUi = create<{
   importOpen: false,
   view: null,
   viewKey: null,
+  browserOptions: BROWSER_DEFAULTS,
   focusMode: false,
   bulkTagIds: null,
+  bulkTagMode: 'add',
+  noteLinkSourceId: null,
+  appendSourceId: null,
+  backlinksId: null,
   saveDialogId: null,
   tagEditId: null,
   changelogOpen: false,
@@ -88,9 +114,22 @@ export const useUi = create<{
   lightbox: null,
   setSettings: (open) => set({ settingsOpen: open }),
   setImport: (open) => set({ importOpen: open }),
-  setView: (view, key = null) => set((s) => ({ view, viewKey: key, focusMode: view ? false : s.focusMode, bulkTagIds: null })),
+  setView: (view, key = null, options) => set((s) => {
+    if (s.view === view && s.viewKey === key && !options && !(view && s.focusMode)) return s;
+    const saved = view === 'collection' ? useCollections.getState().list.find((c) => c.id === key)?.filter : undefined;
+    const filter = saved ?? (view === 'library' && key ? { ...EMPTY_FILTER, tags: [key] } : EMPTY_FILTER);
+    return {
+      view, viewKey: key, focusMode: view ? false : s.focusMode, bulkTagIds: null,
+      browserOptions: options ?? { ...BROWSER_DEFAULTS, filter },
+    };
+  }),
+  setBrowserOptions: (patch) => set((s) => ({ browserOptions: { ...s.browserOptions, ...patch } })),
+  setBrowserFilter: (patch) => set((s) => ({ browserOptions: { ...s.browserOptions, filter: { ...s.browserOptions.filter, ...patch } } })),
   toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
-  setBulkTagIds: (ids) => set({ bulkTagIds: ids }),
+  setBulkTagIds: (ids, mode = 'add') => set({ bulkTagIds: ids, bulkTagMode: mode }),
+  setNoteLinkSource: (id) => set({ noteLinkSourceId: id }),
+  setAppendSource: (id) => set({ appendSourceId: id }),
+  setBacklinks: (id) => set({ backlinksId: id }),
   setSaveDialog: (id) => set({ saveDialogId: id }),
   setTagEdit: (id) => set({ tagEditId: id }),
   setChangelog: (open) => set({ changelogOpen: open }),

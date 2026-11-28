@@ -18,7 +18,7 @@ const common = {
   manifest_version: 3,
   name: 'Scratch Web Clipper',
   short_name: 'Scratch Clipper',
-  description: 'Send text, images and links from any page to Scratch as a new note.',
+  description: 'Send text, images and links from any page to Scratch.',
   version,
   permissions: ['contextMenus', 'nativeMessaging', 'scripting', 'activeTab', 'storage'],
   // Needed to save copies of images (fetched with the page's cookies) instead of links.

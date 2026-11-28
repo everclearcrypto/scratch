@@ -9,6 +9,7 @@ import {
 import { attachFiles } from '../lib/actions';
 import { insertTimestamp } from '../lib/daily';
 import { timestamp } from '../lib/time';
+import { parseNoteLink } from '../lib/noteLinkSyntax';
 import { useSettings } from '../state/settings';
 import { LineNumbersButton, NoteTypeSwitch, wheelScrollsX } from './PlainToolbar';
 import { useUi } from './uiStore';
@@ -238,13 +239,17 @@ export function Toolbar({ editor }: { editor: Editor }) {
               e.preventDefault();
               const url = new FormData(e.currentTarget).get('url')?.toString().trim() ?? '';
               if (!url) c().extendMarkRange('link').unsetLink().run();
-              else c().extendMarkRange('link').setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run();
+              else c().extendMarkRange('link').setLink({ href: parseNoteLink(url) || /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run();
               setPop(null);
             }}
           >
             <input name="url" autoFocus placeholder="Paste a link…" defaultValue={editor.getAttributes('link').href ?? ''} />
             <button type="submit">Apply</button>
           </form>
+          <button className="pv-item" onClick={() => {
+            setPop(null);
+            useUi.getState().setNoteLinkSource(useStore.getState().activeId);
+          }}><Link2 size={14} /> Link to a Scratch note…</button>
         </Popover>
       )}
     </div>

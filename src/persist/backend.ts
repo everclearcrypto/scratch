@@ -39,7 +39,7 @@ export interface NoteSave extends Omit<NoteRow, 'hasImages' | 'contentHlc' | 'co
 export interface RevisionMeta {
   id: number;
   createdAt: number;
-  reason: 'auto' | 'large-change' | 'before-restore' | 'before-convert' | 'before-sync' | 'manual';
+  reason: 'auto' | 'large-change' | 'before-restore' | 'before-convert' | 'before-sync' | 'before-append' | 'manual';
   label: string | null;
   title: string | null;
   format: NoteFormat;
@@ -67,6 +67,7 @@ export interface SearchHit {
   id: string;
   /** Matches are wrapped in \u0001 … \u0002. */
   snippet: string;
+  attachmentMatch?: boolean;
 }
 
 export interface NppTab {
@@ -155,10 +156,10 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 export const backend = {
   loadIndex: () => invoke<NoteRow[]>('load_index'),
   loadContents: (ids: string[]) => invoke<Record<string, string>>('load_contents', { ids }),
-  saveNotes: (notes: NoteSave[]) => invoke<{ hlcs: Record<string, string>; conflicts: string[] }>('save_notes', { notes }),
-  deleteNotes: (ids: string[]) => invoke<void>('delete_notes', { ids }),
+  saveNotes: (notes: NoteSave[], libraryId?: string) => invoke<{ hlcs: Record<string, string>; conflicts: string[] }>('save_notes', { notes, libraryId }),
+  deleteNotes: (ids: string[], libraryId?: string) => invoke<void>('delete_notes', { ids, libraryId }),
   getKv: (key: string) => invoke<string | null>('get_kv', { key }),
-  setKv: (key: string, value: string) => invoke<void>('set_kv', { key, value }),
+  setKv: (key: string, value: string, libraryId?: string) => invoke<void>('set_kv', { key, value, libraryId }),
 
   listRevisions: (noteId: string) => invoke<RevisionMeta[]>('list_revisions', { noteId }),
   getRevision: (id: number) => invoke<Revision | null>('get_revision', { id }),
@@ -177,6 +178,9 @@ export const backend = {
 
   searchNotes: (query: string, includeArchived: boolean, includeTrashed: boolean) =>
     invoke<SearchHit[]>('search_notes', { query, includeArchived, includeTrashed }),
+  listBacklinks: (ids: string[]) => invoke<string[]>('list_backlinks', { ids }),
+  appendCapture: (sourceId: string, destinationId: string, libraryId: string) =>
+    invoke<void>('append_capture', { sourceId, destinationId, libraryId }),
   expiredTrash: (days: number) => invoke<string[]>('expired_trash', { days }),
 
   async saveAttachment(bytes: Uint8Array, ext: string): Promise<string> {

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Focus, PanelLeft, Pin, Search, Settings } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Focus, PanelLeft, Pin, Search, Settings } from 'lucide-react';
 import { UpdatePill } from './UpdateDialog';
 import { useStore } from '../state/store';
 import { isTauri, nativeWindow } from '../lib/platform';
 import { Logo } from './Logo';
 import { useSettings } from '../state/settings';
 import { useUi } from './uiStore';
+import { navigateHistory, useNavigation } from '../state/navigation';
 
 function WinButtons() {
   const [maximized, setMaximized] = useState(false);
@@ -47,6 +48,8 @@ export function TitleBar() {
   const focusMode = useUi((s) => s.focusMode);
   const toggleFocusMode = useUi((s) => s.toggleFocusMode);
   const alwaysOnTop = useStore((s) => s.alwaysOnTop);
+  const canBack = useNavigation((s) => s.canBack);
+  const canForward = useNavigation((s) => s.canForward);
   const { setAlwaysOnTop, setSwitcher } = useStore.getState();
 
   return (
@@ -63,11 +66,19 @@ export function TitleBar() {
         <PanelLeft size={16} />
       </button>}
       <div className="title-spacer" data-tauri-drag-region />
-      <button className="search-pill" onClick={() => setSwitcher(true)}>
-        <Search size={14} />
-        <span>Jump to a note…</span>
-        <kbd>Ctrl P</kbd>
-      </button>
+      <nav className="title-navigation" aria-label="Workspace navigation">
+        <button className="icon-btn" title="Go back (Alt+Left)" aria-label="Go back" disabled={!canBack} onClick={() => navigateHistory(-1)}>
+          <ArrowLeft size={16} />
+        </button>
+        <button className="icon-btn" title="Go forward (Alt+Right)" aria-label="Go forward" disabled={!canForward} onClick={() => navigateHistory(1)}>
+          <ArrowRight size={16} />
+        </button>
+        <button className="search-pill" onClick={() => setSwitcher(true)}>
+          <Search size={14} />
+          <span>Jump to a note…</span>
+          <kbd>Ctrl P</kbd>
+        </button>
+      </nav>
       <div className="title-spacer" data-tauri-drag-region />
       <UpdatePill />
       <button

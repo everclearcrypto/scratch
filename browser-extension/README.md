@@ -6,6 +6,7 @@ A browser extension that sends text, images and links to Scratch. Each clip open
 - Right-click an image → **Save image to Scratch**
 - Right-click a link → **Send link to Scratch**; right-click the page → **Send page link to Scratch**
 - Toolbar button: connection status and the same actions
+- Check **Choose a note to append to in Scratch** in the popup to pick a destination in the active library. A clip remains a scratchpad if you cancel.
 
 Works in Brave, Chrome, Edge (and other Chromium browsers) and Firefox 128+.
 

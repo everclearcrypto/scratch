@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.0 — 2026-11-28
+
+- Open **Groups** in the sidebar to browse saved groups and expand their note lists. Choose **Close group** to put it away, or **Reopen group** to restore it. You can also close a group from its sidebar or tab-bar menu.
+- Use the Back and Forward buttons beside **Jump to a note** (or **Alt+Left** and **Alt+Right**) to revisit notes and views, with their search terms and filters.
+- Library's **All notes** includes archived notes whether their tabs are open or closed. Archived notes have a badge, and Trash still has its own view.
+- Select one or more notes in Library and choose **Remove tags…** to remove only the tags you pick.
+
+- Insert links to notes in the same library. **Copy note link** and **Linked from** are in the note menu. Links work after a rename or archive, and Scratch shows a warning before you permanently delete a note that others link to.
+- Find attached files by filename in global search.
+- Append Quick Capture, clipboard captures, and web clips to existing notes. The source is retained in Trash after success, and retrying the same append does not duplicate its content.
+- Scratch waits for saves before quitting or installing an update. Library switching also waits for pending saves and is unavailable while sync or Quick Capture is active.
+- Database schema 7 adds the local link index, attachment filename search, and capture retry records. Scratch takes a pre-migration backup.
+
 ## 0.12.0 — 2026-11-27
 
 - Right-click a group for **View all notes** or **Reopen all**. Reopening a group restores its closed scratchpads and saved notes together.

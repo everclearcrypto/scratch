@@ -134,6 +134,7 @@ pub async fn pick_folder(app: AppHandle, title: String) -> Result<Option<String>
 /// up first; the swap is rolled back if anything fails.
 #[tauri::command]
 pub async fn restore_backup(app: AppHandle, state: State<'_, AppState>, path: String, stamp: String) -> Result<Manifest, String> {
+    let _operation = state.library_operation.try_lock().map_err(|_| "Wait for the current library operation before restoring a backup.")?;
     let stamp = clean_stamp(&stamp);
     let lib = state.lib_dir();
     let lib_name = lib.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "library".into());

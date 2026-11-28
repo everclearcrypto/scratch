@@ -11,7 +11,7 @@ export interface NoteFilter {
   untagged: boolean;
   /** Edited within this many days (0 = any time). */
   days: number;
-  /** 'all' = every note (open, closed, saved or not); 'saved' = only notes saved to the Library.
+  /** 'all' = every note outside Trash; 'saved' = only notes saved to the Library.
    *  Older collections said 'library' for what was then the default: read as 'all'. */
   scope: 'saved' | 'all';
 }
@@ -35,13 +35,14 @@ export function isFilterActive(f: NoteFilter): boolean {
   return !!(f.text.trim() || f.tags.length || f.kind !== 'all' || f.imagesOnly || f.untagged || f.days || f.scope === 'saved');
 }
 
+export const isLibraryNote = (note: Note) => note.status !== 'trashed';
+
 /** Notes selected by a filter, from all notes (status scope applied here). */
 export function filterNotes(notes: Note[], f: NoteFilter, now = Date.now()): Note[] {
   const needle = f.text.trim().toLowerCase();
   const since = f.days ? now - f.days * 86_400_000 : 0;
   return notes.filter((n) => {
-    if (f.scope === 'saved' ? n.status !== 'library' : n.status !== 'library' && n.status !== 'scratch') return false;
-    if (n.conflictOf) return false;
+    if (f.scope === 'saved' ? n.status !== 'library' : !isLibraryNote(n)) return false;
     if (since && n.updatedAt < since) return false;
     if (f.kind !== 'all' && n.format !== f.kind) return false;
     if (f.imagesOnly && !(n.loaded ? hasImage(n.rich) : n.hasImages)) return false;

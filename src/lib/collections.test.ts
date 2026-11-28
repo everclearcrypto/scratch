@@ -17,6 +17,7 @@ const notes = [
   n({ title: 'Groceries', tags: [], format: 'plain', plain: 'eggs milk' }),
   n({ title: 'Scratch idea', status: 'scratch', tags: ['FFXIV'] }),
   n({ title: 'Old', status: 'archived', tags: ['FFXIV'] }),
+  n({ title: 'Deleted', status: 'trashed', tags: ['FFXIV'] }),
 ];
 const titles = (ns: Note[]) => ns.map((x) => x.title);
 
@@ -28,12 +29,12 @@ describe('smart collection filters', () => {
 
   it('AND / OR tag filters', () => {
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV', 'Reference'] }, now))).toEqual(['Dyes']);
-    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['Reference', 'FFXIV'], tagMode: 'or' }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea']);
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['Reference', 'FFXIV'], tagMode: 'or' }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea', 'Old']);
   });
 
-  it('shows every note by default, tagged or not, saved or not (never archived)', () => {
-    expect(titles(filterNotes(notes, EMPTY_FILTER, now))).toEqual(['Dyes', 'Raid plan', 'Groceries', 'Scratch idea']);
-    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV'] }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea']);
+  it('includes archived notes and excludes Trash from All notes', () => {
+    expect(titles(filterNotes(notes, EMPTY_FILTER, now))).toEqual(['Dyes', 'Raid plan', 'Groceries', 'Scratch idea', 'Old']);
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV'] }, now))).toEqual(['Dyes', 'Raid plan', 'Scratch idea', 'Old']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, tags: ['FFXIV'], scope: 'saved' }, now))).toEqual(['Dyes', 'Raid plan']);
   });
 
@@ -43,7 +44,7 @@ describe('smart collection filters', () => {
   });
 
   it('recency, type, images, untagged and text', () => {
-    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, days: 7 }, now))).toEqual(['Dyes', 'Groceries', 'Scratch idea']);
+    expect(titles(filterNotes(notes, { ...EMPTY_FILTER, days: 7 }, now))).toEqual(['Dyes', 'Groceries', 'Scratch idea', 'Old']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, kind: 'plain' }, now))).toEqual(['Groceries']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, imagesOnly: true }, now))).toEqual(['Dyes']);
     expect(titles(filterNotes(notes, { ...EMPTY_FILTER, untagged: true }, now))).toEqual(['Groceries']);

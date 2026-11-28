@@ -5,7 +5,7 @@ import { useStore } from './store';
 const s = () => useStore.getState();
 
 beforeEach(() => {
-  useStore.setState({ notes: {}, openIds: [], activeId: null, closedStack: [], groups: {}, layout: [], dividers: {}, collapsed: [] });
+  useStore.setState({ notes: {}, openIds: [], activeId: null, closedStack: [], groups: {}, layout: [], dividers: {}, collapsed: [], closedGroups: {} });
 });
 
 describe('note lifecycle', () => {
@@ -275,6 +275,42 @@ describe('groups', () => {
     expect(s().openIds).toEqual([a, c, b, other]);
     expect(s().activeId).toBe(c);
     expect(s().closedStack).toEqual([]);
+  });
+
+  it('closes an entire group without discarding blank notes and restores it in place', () => {
+    const [a, archived, other] = open('a', 'archived', 'other');
+    const blank = s().newNote('plain');
+    const group = s().createGroup('Projects', [a, archived, blank]);
+    s().archive([archived]);
+    s().activate(archived);
+    s().closeGroup(group);
+    const { notes, openIds, layout, closedGroups } = s();
+    expect(openIds).toEqual([other]);
+    expect(closedGroups[group]).toEqual([a, blank, archived]);
+    expect(notes[blank]).toBeDefined();
+    expect(notes[a].groupId).toBe(group);
+    expect(layout).toEqual([`g:${group}`, other]);
+
+    s().load(Object.values(notes), { openIds, layout, closedGroups });
+    expect(s().reopenGroup(group)).toBe(true);
+    expect(s().openIds).toEqual([a, blank, archived, other]);
+    expect(s().notes[archived].status).toBe('archived');
+    expect(s().closedGroups[group]).toBeUndefined();
+  });
+
+  it('closes and reopens empty groups and reveals a closed group if an individual note is opened', () => {
+    const empty = s().createGroup('Empty', []);
+    s().closeGroup(empty);
+    expect(s().closedGroups[empty]).toEqual([]);
+    expect(s().reopenGroup(empty)).toBe(true);
+    expect(s().closedGroups[empty]).toBeUndefined();
+
+    const [a, b] = open('a', 'b');
+    const group = s().createGroup('Projects', [a, b]);
+    s().closeGroup(group);
+    s().activate(a);
+    expect(s().closedGroups[group]).toBeUndefined();
+    expect(s().openIds).toEqual([a]);
   });
 
   it('dividers go after the item (after the group for a grouped note)', () => {

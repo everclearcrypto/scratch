@@ -25,7 +25,7 @@ fn device(root: &Path, id: &str, library: &str) -> AppState {
     db::set_kv(&conn, "device_name", &id.to_uppercase()).unwrap();
     let cfg = SyncConfig { provider: "folder".into(), folder: Some(root.join("shared").display().to_string()), ..Default::default() };
     db::set_kv(&conn, "sync_config", &serde_json::to_string(&cfg).unwrap()).unwrap();
-    AppState { db: Mutex::new(conn), data_dir: root.join(id), library: RwLock::new((library.to_string(), lib)) }
+    AppState { db: Mutex::new(conn), data_dir: root.join(id), library: RwLock::new((library.to_string(), lib)), library_operation: Mutex::new(()) }
 }
 
 fn note(id: &str, text: &str, now: i64) -> NoteSave {
@@ -202,6 +202,22 @@ fn title_and_content_changes_merge_without_conflict() {
         assert_eq!(n.content, "text with #8D99AE");
         assert_eq!(ids(dev).len(), 1, "no conflict copy");
     }
+    let _ = std::fs::remove_dir_all(&r);
+}
+
+#[test]
+fn rebuilds_backlinks_after_remote_edits() {
+    let r = root("backlinks");
+    let (odin, baha) = (device(&r, "odin", "personal"), device(&r, "bahamut", "personal"));
+    let link = "scratch-note://personal/target";
+    save(&odin, note("source", link, 1_000), 1_000);
+    sync(&odin);
+    sync(&baha);
+    assert_eq!(db::list_backlinks(&baha.db.lock().unwrap(), &[link.into()]).unwrap(), vec!["source"]);
+    edit(&odin, "source", "link removed", 2_000);
+    sync(&odin);
+    sync(&baha);
+    assert!(db::list_backlinks(&baha.db.lock().unwrap(), &[link.into()]).unwrap().is_empty());
     let _ = std::fs::remove_dir_all(&r);
 }
 

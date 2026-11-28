@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import { useStore } from '../state/store';
 import { isTauri } from '../lib/platform';
 import { backend, type SyncInfo, type SyncReport } from './backend';
-import { flushAll, knownHlc, markRemoteDeleted, setConflictHandler, useSaveStatus } from './autosave';
+import { flushRequired, knownHlc, markRemoteDeleted, setConflictHandler, useSaveStatus } from './autosave';
 import { rowToNote } from './boot';
+import { isSwitchingLibrary } from '../state/libraries';
 
 // Sync scheduling and applying results to the open UI. The merge itself is in
 // Rust (src-tauri/src/sync). Runs: shortly after start, every 10 minutes,
@@ -55,11 +56,11 @@ export async function applyChanges(changed: string[], deleted: string[]) {
 
 let running = false;
 export async function syncNow(manual = false): Promise<SyncReport | null> {
-  if (!isTauri || running || !enabled()) return null;
+  if (!isTauri || running || isSwitchingLibrary() || !enabled()) return null;
   running = true;
   useSync.setState({ state: 'syncing', error: null });
   try {
-    await flushAll();
+    await flushRequired();
     const report = await backend.syncNow();
     if (report.groupsChanged) useStore.getState().setGroups(await backend.listGroups());
     await applyChanges([...report.changed, ...report.conflicts], report.deleted);

@@ -364,7 +364,7 @@ fn insert_remote(tx: &Transaction<'_>, r: &SyncNote, id: &str, clocks: &BTreeMap
     )?;
     db::set_note_tags(tx, id, &r.tags, now)?;
     let title = r.title.clone().unwrap_or_else(|| r.plain_text.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(80).collect());
-    db::index_note(tx, id, &title, &r.plain_text, &r.tags.join(" "))
+    db::index_note(tx, id, &title, &r.plain_text, &r.tags.join(" "), Some((&r.format, &r.content)))
 }
 
 /// Merge another device's file into this library (one transaction).
@@ -551,7 +551,8 @@ pub fn merge(conn: &mut Connection, remote: &DeviceFile, now: i64) -> rusqlite::
         if changed {
             let tags: Vec<String> = if tags_changed { r.tags.clone() } else { l.tags.clone() };
             let shown = title.clone().unwrap_or_else(|| plain.lines().find(|x| !x.trim().is_empty()).unwrap_or("").chars().take(80).collect());
-            db::index_note(&tx, &r.id, &shown, &plain, &tags.join(" "))?;
+            let changed_content = (format != l.format || content != l.content).then_some((format.as_str(), content.as_str()));
+            db::index_note(&tx, &r.id, &shown, &plain, &tags.join(" "), changed_content)?;
             rep.changed.push(r.id.clone());
         }
     }

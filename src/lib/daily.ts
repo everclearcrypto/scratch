@@ -6,6 +6,7 @@ import { backend } from '../persist/backend';
 import { isTauri } from './platform';
 import { dailyHeading, dayKey, timestamp } from './time';
 import { docToText } from './convert';
+import { requestCaptureDestination } from './captureAppend';
 
 // Today's scratchpad, timestamps and clipboard notes.
 // A daily note is only ever created when asked for (never automatically).
@@ -104,10 +105,10 @@ async function pasteInto(id: string, atEnd: boolean) {
   return true;
 }
 
-export async function newNoteFromClipboard() {
+export async function newNoteFromClipboard(append = false) {
   useUi.getState().setView(null);
   const id = useStore.getState().newNote('rich');
-  await pasteInto(id, false);
+  if (await pasteInto(id, false) && append) requestCaptureDestination(id);
 }
 
 export async function appendClipboardToDaily() {

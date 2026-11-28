@@ -7,7 +7,8 @@ import type { Update } from '@tauri-apps/plugin-updater';
 import { isTauri } from '../lib/platform';
 import { useSettings } from '../state/settings';
 import { useStore } from '../state/store';
-import { flushAll } from './autosave';
+import { flushRequired } from './autosave';
+import { flushCapture } from './captureSave';
 
 type Status = 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'installing' | 'error';
 
@@ -90,11 +91,11 @@ export async function installUpdate(): Promise<void> {
     });
     useUpdates.setState({ status: 'installing', progress: 1 });
     // The installer ends this process without the usual quit, so save first.
-    await flushAll();
+    await flushRequired();
+    await flushCapture();
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('prepare_update');
-    await new Promise((r) => setTimeout(r, 600)); // let the capture window write
-    await flushAll();
+    await flushRequired();
     await update.install();
   } catch (e) {
     useUpdates.setState({ status: 'error', error: friendly(e) });

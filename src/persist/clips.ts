@@ -11,7 +11,8 @@ import { formatDate, formatTime } from '../lib/time';
 import { useSettings } from '../state/settings';
 import { useStore } from '../state/store';
 import type { Note } from '../types';
-import { flushAll, useSaveStatus } from './autosave';
+import { flushRequired } from './autosave';
+import { requestCaptureDestination } from '../lib/captureAppend';
 
 interface Queued {
   id: string;
@@ -84,20 +85,27 @@ async function importWaiting() {
     const queued = await invoke<Queued[]>('take_clips');
     if (!queued.length) return;
     const done: string[] = [];
+    const append: string[] = [];
     for (const q of queued) {
       const noteId = `clip-${q.id.replace(/\.json$/, '')}`;
       try {
         // Already imported (e.g. Scratch stopped before the file was removed).
         if (!useStore.getState().notes[noteId]) useStore.getState().insertNote(await clipToNote(noteId, q.clip), false);
+        if (q.clip.append === true && useStore.getState().notes[noteId]?.status === 'scratch') append.push(noteId);
         done.push(q.id);
       } catch (e) {
         console.error('web clip', q.id, e);
       }
     }
-    await flushAll();
-    // Keep the queue files if saving failed; they're retried on the next check.
-    if (useSaveStatus.getState().state === 'error') return;
+    await flushRequired();
     await invoke('ack_clips', { ids: done });
+    if (append.length) {
+      await invoke('show_main_window');
+      for (const id of append) requestCaptureDestination(id);
+    }
+  } catch (error) {
+    // Leave queue entries in place when a clip has yet to be saved.
+    console.error('web clip import', error);
   } finally {
     busy = false;
   }

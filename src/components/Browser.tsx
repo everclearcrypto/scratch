@@ -1,29 +1,31 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Archive, ArchiveRestore, BookMarked, Clock, Folder, FolderOpen, GitCompare, History, Layers, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
+  Archive, ArchiveRestore, BookMarked, Clock, Folder, FolderOpen, GitCompare, History, Layers, Inbox, Library, Link, Link2, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
 } from 'lucide-react';
 import { useStore } from '../state/store';
 import { displayTitle, haystack } from '../lib/notes';
 import { canReopenGroupNote, notesInGroup } from '../lib/arrange';
-import { EMPTY_FILTER, describeFilter, filterNotes, isFilterActive, type NoteFilter } from '../lib/collections';
+import { EMPTY_FILTER, describeFilter, filterNotes, isFilterActive } from '../lib/collections';
 import { saveCollection, updateCollection, useCollections } from '../state/collections';
 import { isTauri } from '../lib/platform';
-import { backend } from '../persist/backend';
+import { backend, type SearchHit } from '../persist/backend';
+import { flushAll } from '../persist/autosave';
+import { backlinkSources, copyNoteLink } from '../lib/noteLinks';
 import type { Note, TabColor } from '../types';
 import { NoteIcon } from './NoteIcon';
 import { TagChip, useAllTags } from './TagInput';
 import { useMenu, type MenuItem } from './ContextMenu';
 import { groupChoices } from './groupMenu';
-import { useUi, type BrowserView } from './uiStore';
+import { useUi, type BrowserOptions, type BrowserView } from './uiStore';
 
-const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string }> = {
+const META: Record<Exclude<BrowserView, 'groups'>, { title: string; icon: ReactNode; empty: string }> = {
   inbox: { title: 'Inbox', icon: <Inbox size={18} />, empty: 'Scratchpads you close without saving land here, so nothing is ever lost.' },
-  library: { title: 'Library', icon: <Library size={18} />, empty: 'No notes match. Archived notes are in the Archive.' },
+  library: { title: 'Library', icon: <Library size={18} />, empty: 'No notes match.' },
   recent: { title: 'Recently closed', icon: <Clock size={18} />, empty: 'Notes you close show up here. Ctrl+Shift+T reopens the last one.' },
   tags: { title: 'Tags', icon: <TagsIcon size={18} />, empty: 'No tags yet. Add them with the tag button in a note’s toolbar.' },
   archive: { title: 'Archive', icon: <Archive size={18} />, empty: 'Archived notes are out of the way but still searchable and restorable.' },
   trash: { title: 'Trash', icon: <Trash2 size={18} />, empty: 'Trash is empty.' },
-  search: { title: 'Search', icon: <Search size={18} />, empty: 'Type to search every note: titles, text and tags.' },
+  search: { title: 'Search', icon: <Search size={18} />, empty: 'Search note titles, text, tags, and attachment names.' },
   collection: { title: 'Collection', icon: <Layers size={18} />, empty: 'No notes match this collection right now.' },
   group: { title: 'Group', icon: <Folder size={18} />, empty: 'This group has no notes.' },
   conflicts: {
@@ -33,7 +35,7 @@ const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string 
   },
 };
 
-type Sort = 'updated' | 'created' | 'opened' | 'title';
+type Sort = BrowserOptions['sort'];
 
 /** Rows rendered at a time in long lists. */
 const PAGE = 120;
@@ -76,12 +78,14 @@ export function openNote(id: string, reveal?: string) {
   useUi.getState().setView(null);
 }
 
-function rowMenu(n: Note): MenuItem[] {
+export function rowMenu(n: Note): MenuItem[] {
   const s = useStore.getState();
   const ui = useUi.getState();
   const items: MenuItem[] = [];
   if (n.status !== 'trashed') {
     items.push({ label: 'Open', icon: <BookMarked size={15} />, onSelect: () => openNote(n.id) });
+    items.push({ label: 'Copy note link', icon: <Link size={15} />, onSelect: () => void copyNoteLink(n.id) });
+    items.push({ label: 'Linked from…', icon: <Link2 size={15} />, onSelect: () => ui.setBacklinks(n.id) });
     items.push({ label: n.status === 'library' ? 'Edit title & tags…' : 'Save to Library…', icon: <Tag size={15} />, onSelect: () => ui.setSaveDialog(n.id) });
     items.push({ label: 'Version history…', icon: <History size={15} />, onSelect: () => ui.setHistory(n.id) });
     items.push({ kind: 'sep' });
@@ -89,6 +93,7 @@ function rowMenu(n: Note): MenuItem[] {
     else items.push({ label: 'Archive', icon: <Archive size={15} />, onSelect: () => s.archive([n.id]) });
     items.push({ label: 'Move to Trash', icon: <Trash2 size={15} />, danger: true, onSelect: () => s.trash([n.id]) });
   } else {
+    items.push({ label: 'Linked from…', icon: <Link2 size={15} />, onSelect: () => ui.setBacklinks(n.id) });
     items.push({ label: 'Restore', icon: <Undo2 size={15} />, onSelect: () => s.restore([n.id]) });
   }
   return items;
@@ -182,30 +187,23 @@ function TagsView() {
   );
 }
 
-export function Browser() {
-  const view = useUi((s) => s.view)!;
+export function Browser({ view }: { view: keyof typeof META }) {
   const viewKey = useUi((s) => s.viewKey);
   const notes = useStore((s) => s.notes);
   const group = useStore((s) => view === 'group' && viewKey ? s.groups[viewKey] : undefined);
+  const groupClosed = useStore((s) => !!(group && s.closedGroups[group.id]));
   const openIds = useStore((s) => s.openIds);
   const closedStack = useStore((s) => s.closedStack);
   const showMenu = useMenu((s) => s.show);
   const allTags = useAllTags();
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState<Sort>('updated');
-  const [tagFilter, setTagFilter] = useState<string[]>([]);
-  const [tagMode, setTagMode] = useState<'and' | 'or'>('and');
-  const [kind, setKind] = useState<'all' | 'rich' | 'plain'>('all');
-  const [imagesOnly, setImagesOnly] = useState(false);
-  const [untagged, setUntagged] = useState(false);
-  const [days, setDays] = useState(0);
-  const [scope, setScope] = useState<'saved' | 'all'>('all');
+  const { filter: currentFilter, sort, withArchived, withTrash } = useUi((s) => s.browserOptions);
+  const { setBrowserFilter, setBrowserOptions } = useUi.getState();
+  const { text: q, tags: tagFilter, tagMode, kind, imagesOnly, untagged, days, scope } = currentFilter;
   const collections = useCollections((c) => c.list);
-  const [withArchived, setWithArchived] = useState(true);
-  const [withTrash, setWithTrash] = useState(false);
-  const [hits, setHits] = useState<{ id: string; snippet: string }[] | null>(null);
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<'delete' | 'empty' | null>(null);
+  const [deleteLinks, setDeleteLinks] = useState<{ key: string; count: number | null } | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const searchBox = useRef<HTMLInputElement>(null);
   const meta = META[view];
@@ -214,18 +212,8 @@ export function Browser() {
     setSelected(new Set());
     setConfirm(null);
     setHits(null);
-    // A Smart Collection opens with its saved filter; other views start clean.
-    const saved = view === 'collection' ? useCollections.getState().list.find((c) => c.id === viewKey)?.filter : undefined;
-    const f: NoteFilter = saved ?? { ...EMPTY_FILTER, tags: view === 'library' && viewKey ? [viewKey] : [] };
-    setQ(f.text);
-    setTagFilter(f.tags);
-    setTagMode(f.tagMode);
-    setKind(f.kind);
-    setImagesOnly(f.imagesOnly);
-    setUntagged(f.untagged);
-    setDays(f.days);
-    setScope(f.scope);
-    requestAnimationFrame(() => searchBox.current?.focus());
+    const frame = requestAnimationFrame(() => searchBox.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [view, viewKey]);
 
   // Full-text search (debounced).
@@ -233,32 +221,38 @@ export function Browser() {
     if (view !== 'search') return;
     const term = q.trim();
     if (!term) return setHits(null);
+    let current = true;
     const t = window.setTimeout(async () => {
-      if (isTauri) setHits(await backend.searchNotes(term, withArchived, withTrash));
-      else
+      if (isTauri) {
+        try {
+          await flushAll();
+          const results = await backend.searchNotes(term, withArchived, withTrash);
+          if (current) setHits(results);
+        } catch (e) {
+          if (current) useStore.getState().showToast(`Search failed: ${String(e)}`, 'error');
+        }
+      } else
         setHits(
           Object.values(useStore.getState().notes)
             .filter((n) => `${displayTitle(n)} ${n.plain} ${n.tags.join(' ')}`.toLowerCase().includes(term.toLowerCase()))
             .map((n) => ({ id: n.id, snippet: excerpt(n, term) })),
         );
     }, 120);
-    return () => window.clearTimeout(t);
+    return () => { current = false; window.clearTimeout(t); };
   }, [q, view, withArchived, withTrash]);
 
   // Back to the first chunk whenever what's listed changes.
   useEffect(() => setLimit(PAGE), [view, viewKey, q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope, sort, hits]);
 
-  const currentFilter: NoteFilter = useMemo(
-    () => ({ text: q, tags: tagFilter, tagMode, kind, imagesOnly, untagged, days, scope }),
-    [q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope],
-  );
   const collection = view === 'collection' ? collections.find((c) => c.id === viewKey) : undefined;
   const collectionChanged = !!collection && JSON.stringify(collection.filter) !== JSON.stringify(currentFilter);
   const groupNotes = useMemo(() => group ? notesInGroup(notes, group.id) : [], [group, notes]);
-  const canReopen = groupNotes.some((n) => canReopenGroupNote(n) && !openIds.includes(n.id));
+  const canReopen = groupClosed || groupNotes.some((n) => canReopenGroupNote(n) && !openIds.includes(n.id));
 
-  const rows: { n: Note; snippet?: string }[] = useMemo(() => {
-    if (view === 'search') return (hits ?? []).filter((h) => notes[h.id]).map((h) => ({ n: notes[h.id], snippet: h.snippet }));
+  const rows: { n: Note; snippet?: string; attachmentMatch?: boolean }[] = useMemo(() => {
+    if (view === 'search') return (hits ?? []).filter((h) => notes[h.id]).map((h) => ({
+      n: notes[h.id], snippet: h.snippet, attachmentMatch: h.attachmentMatch,
+    }));
     let list: Note[];
     const filtered = view === 'library' || view === 'collection';
     switch (view) {
@@ -303,7 +297,9 @@ export function Browser() {
 
   const s = useStore.getState();
   const canSelect = view !== 'group';
-  const sel = canSelect ? [...selected].filter((id) => notes[id]) : [];
+  const sel = canSelect && selected.size ? rows.filter(({ n }) => selected.has(n.id)).map(({ n }) => n.id) : [];
+  const archivedSelection = sel.filter((id) => notes[id].status === 'archived');
+  const activeSelection = sel.filter((id) => canReopenGroupNote(notes[id]));
   // "Select all" means every note the current filter shows, not just the rendered chunk.
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.n.id));
   const toggle = (id: string) =>
@@ -321,6 +317,21 @@ export function Browser() {
     s.showToast(ids.length === 1 ? 'Deleted forever' : `Deleted ${ids.length} notes forever`);
   };
   const trashIds = Object.values(notes).filter((n) => n.status === 'trashed').map((n) => n.id);
+  const deleteKey = confirm ? JSON.stringify(confirm === 'empty' ? trashIds : sel) : null;
+  useEffect(() => {
+    if (!deleteKey) return;
+    let current = true;
+    void backlinkSources(JSON.parse(deleteKey)).then(
+      (ids) => { if (current) setDeleteLinks({ key: deleteKey, count: ids.length }); },
+      () => { if (current) setDeleteLinks({ key: deleteKey, count: null }); },
+    );
+    return () => { current = false; };
+  }, [deleteKey]);
+
+  const checkedLinks = deleteKey && deleteLinks?.key === deleteKey ? deleteLinks : null;
+  const linkWarning = !checkedLinks ? 'Checking note links…' : checkedLinks.count === null
+    ? 'Could not check note links.'
+    : checkedLinks.count ? `${checkedLinks.count} ${checkedLinks.count === 1 ? 'note links' : 'notes link'} to this selection.` : null;
 
   return (
     <div className="browser" onKeyDown={(e) => e.key === 'Escape' && useUi.getState().setView(null)}>
@@ -330,20 +341,21 @@ export function Browser() {
         {collection && <span className="browser-sub">{describeFilter(collection.filter)}</span>}
         {view !== 'tags' && view !== 'search' && <span className="side-count">{rows.length}</span>}
         <span className="grow" />
+        {confirm === 'empty' && linkWarning && <span className="browser-sub" role="status">{linkWarning}</span>}
         {group && (
           <button className="btn small" disabled={!canReopen} onClick={() => {
             if (s.reopenGroup(group.id)) useUi.getState().setView(null);
           }}>
-            <FolderOpen size={14} /> Reopen all
+            <FolderOpen size={14} /> {groupClosed ? 'Reopen group' : 'Reopen all'}
           </button>
         )}
         {view === 'trash' && trashIds.length > 0 &&
           (confirm === 'empty' ? (
-            <button className="btn danger small" onClick={() => deleteForever(trashIds)}>
+            <button className="btn danger small" disabled={!checkedLinks} onClick={() => deleteForever(trashIds)}>
               Delete {trashIds.length} forever
             </button>
           ) : (
-            <button className="btn small" onClick={() => setConfirm('empty')}>
+            <button className="btn small" onClick={() => { setDeleteLinks(null); setConfirm('empty'); }}>
               <Trash2 size={14} /> Empty Trash
             </button>
           ))}
@@ -360,13 +372,15 @@ export function Browser() {
               ref={searchBox}
               value={q}
               placeholder={view === 'search' ? 'Search all notes…' : `Filter ${meta.title.toLowerCase()}…`}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => setBrowserFilter({ text: e.target.value })}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && rows[0] && rows[0].n.status !== 'trashed') openNote(rows[0].n.id, view === 'search' ? q.trim() : undefined);
+                if (e.key === 'Enter' && rows[0] && rows[0].n.status !== 'trashed') {
+                  openNote(rows[0].n.id, view === 'search' && !rows[0].attachmentMatch ? q.trim() : undefined);
+                }
               }}
             />
             {q && (
-              <button className="icon-btn" onClick={() => setQ('')} aria-label="Clear">
+              <button className="icon-btn" onClick={() => setBrowserFilter({ text: '' })} aria-label="Clear">
                 <X size={14} />
               </button>
             )}
@@ -374,16 +388,16 @@ export function Browser() {
           {view === 'search' ? (
             <>
               <label className="check">
-                <input type="checkbox" checked={withArchived} onChange={(e) => setWithArchived(e.target.checked)} /> Archive
+                <input type="checkbox" checked={withArchived} onChange={(e) => setBrowserOptions({ withArchived: e.target.checked })} /> Archive
               </label>
               <label className="check">
-                <input type="checkbox" checked={withTrash} onChange={(e) => setWithTrash(e.target.checked)} /> Trash
+                <input type="checkbox" checked={withTrash} onChange={(e) => setBrowserOptions({ withTrash: e.target.checked })} /> Trash
               </label>
             </>
           ) : (
             view !== 'recent' &&
             view !== 'trash' && (
-              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} title="Sort">
+              <select value={sort} onChange={(e) => setBrowserOptions({ sort: e.target.value as Sort })} title="Sort">
                 <option value="updated">Last edited</option>
                 <option value="opened">Last opened</option>
                 <option value="created">Created</option>
@@ -396,23 +410,23 @@ export function Browser() {
 
       {(view === 'library' || view === 'collection') && (
         <div className="browser-tags">
-          <button className={`filter-tag${untagged ? ' on' : ''}`} onClick={() => setUntagged((v) => !v)} title="Notes without tags">
+          <button className={`filter-tag${untagged ? ' on' : ''}`} onClick={() => setBrowserFilter(untagged ? { untagged: false } : { untagged: true, tags: [] })} title="Notes without tags">
             <span className="tag-chip plain">Untagged</span>
           </button>
           {allTags.slice(0, 24).map((t) => {
             const on = tagFilter.some((x) => x.toLowerCase() === t.toLowerCase());
             return (
-              <button key={t} className={`filter-tag${on ? ' on' : ''}`} onClick={() => setTagFilter((f) => (on ? f.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...f, t]))}>
+              <button key={t} className={`filter-tag${on ? ' on' : ''}`} onClick={() => setBrowserFilter({ tags: on ? tagFilter.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...tagFilter, t], untagged: false })}>
                 <TagChip name={t} />
               </button>
             );
           })}
           {tagFilter.length > 1 && (
             <div className="mini-seg">
-              <button className={tagMode === 'and' ? 'on' : ''} onClick={() => setTagMode('and')} title="Notes with all selected tags">
+              <button className={tagMode === 'and' ? 'on' : ''} onClick={() => setBrowserFilter({ tagMode: 'and' })} title="Notes with all selected tags">
                 All
               </button>
-              <button className={tagMode === 'or' ? 'on' : ''} onClick={() => setTagMode('or')} title="Notes with any selected tag">
+              <button className={tagMode === 'or' ? 'on' : ''} onClick={() => setBrowserFilter({ tagMode: 'or' })} title="Notes with any selected tag">
                 Any
               </button>
             </div>
@@ -420,24 +434,27 @@ export function Browser() {
           <span className="grow" />
           <div className="mini-seg">
             {(['all', 'rich', 'plain'] as const).map((k) => (
-              <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+              <button key={k} className={kind === k ? 'on' : ''} onClick={() => setBrowserFilter({ kind: k })}>
                 {k === 'all' ? 'All' : k === 'rich' ? 'Rich' : 'Plain'}
               </button>
             ))}
           </div>
-          <button className={`filter-tag${imagesOnly ? ' on' : ''}`} onClick={() => setImagesOnly((v) => !v)} title="Only notes with images">
+          <button className={`filter-tag${imagesOnly ? ' on' : ''}`} onClick={() => setBrowserFilter({ imagesOnly: !imagesOnly })} title="Only notes with images">
             <ImageIcon size={14} />
           </button>
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))} title="Edited within">
+          <select value={days} onChange={(e) => setBrowserFilter({ days: Number(e.target.value) })} title="Edited within">
             <option value={0}>Any time</option>
             <option value={1}>Last 24 hours</option>
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
           </select>
-          <select value={scope} onChange={(e) => setScope(e.target.value as 'saved' | 'all')} title="Which notes">
+          <select value={scope} onChange={(e) => setBrowserFilter({ scope: e.target.value as 'saved' | 'all' })} title="Which notes">
             <option value="all">All notes</option>
             <option value="saved">Saved to Library only</option>
           </select>
+          {isFilterActive(currentFilter) && (
+            <button className="btn small" onClick={() => setBrowserFilter(EMPTY_FILTER)}>Clear filters</button>
+          )}
           {view === 'library' && isFilterActive(currentFilter) && (
             <button
               className="btn small"
@@ -489,15 +506,15 @@ export function Browser() {
               {allSelected ? `All ${rows.length} selected` : `Select all ${rows.length}`}
             </label>
           )}
-          {rows.slice(0, limit).map(({ n, snippet }) => {
+          {rows.slice(0, limit).map(({ n, snippet, attachmentMatch }) => {
             const checked = canSelect && selected.has(n.id);
             return (
               <div
                 key={n.id}
                 className={`note-row${checked ? ' checked' : ''}${n.status === 'trashed' ? ' trashed' : ''}`}
                 onClick={(e) => {
-                  if (canSelect && (e.ctrlKey || e.shiftKey || selected.size)) return toggle(n.id);
-                  if (n.status !== 'trashed') openNote(n.id, view === 'search' ? q.trim() : undefined);
+                  if (canSelect && (e.ctrlKey || e.shiftKey || sel.length)) return toggle(n.id);
+                  if (n.status !== 'trashed') openNote(n.id, view === 'search' && !attachmentMatch ? q.trim() : undefined);
                   else if (canSelect) toggle(n.id);
                 }}
                 onContextMenu={(e) => {
@@ -515,7 +532,8 @@ export function Browser() {
                   <div className="nr-title">
                     {displayTitle(n)}
                     {openIds.includes(n.id) && <span className="nr-badge">open</span>}
-                    {(view === 'search' || view === 'group') && !canReopenGroupNote(n) && <span className="nr-badge">{n.status === 'archived' ? 'archived' : 'in trash'}</span>}
+                    {attachmentMatch && <span className="nr-badge">attachment</span>}
+                    {(view === 'library' || view === 'collection' || view === 'search' || view === 'group') && !canReopenGroupNote(n) && <span className="nr-badge">{n.status === 'archived' ? 'archived' : 'in trash'}</span>}
                   </div>
                   <div className="nr-snippet">{snippet ? <Snippet text={snippet} /> : excerpt(n, q)}</div>
                 </div>
@@ -545,6 +563,9 @@ export function Browser() {
               <button className="btn small" onClick={() => useUi.getState().setBulkTagIds(sel)}>
                 <Tag size={14} /> Apply tags…
               </button>
+              <button className="btn small" disabled={!sel.some((id) => notes[id].tags.length)} onClick={() => useUi.getState().setBulkTagIds(sel, 'remove')}>
+                <Tag size={14} /> Remove tags…
+              </button>
               <button className="btn small" onClick={(e) => {
                 const anchor = e.currentTarget.getBoundingClientRect();
                 showMenu(anchor.left, anchor.top, groupChoices(sel, (name) => {
@@ -562,11 +583,14 @@ export function Browser() {
                 <Undo2 size={14} /> Restore
               </button>
               {confirm === 'delete' ? (
-                <button className="btn danger small" onClick={() => deleteForever(sel)}>
-                  Delete {sel.length} forever
-                </button>
+                <>
+                  {linkWarning && <span className="browser-sub" role="status">{linkWarning}</span>}
+                  <button className="btn danger small" disabled={!checkedLinks} onClick={() => deleteForever(sel)}>
+                    Delete {sel.length} forever
+                  </button>
+                </>
               ) : (
-                <button className="btn small" onClick={() => setConfirm('delete')}>
+                <button className="btn small" onClick={() => { setDeleteLinks(null); setConfirm('delete'); }}>
                   <Trash2 size={14} /> Delete forever…
                 </button>
               )}
@@ -578,12 +602,13 @@ export function Browser() {
                   <BookMarked size={14} /> Save to Library
                 </button>
               )}
-              {view === 'archive' ? (
-                <button className="btn small" onClick={() => { s.restore(sel); setSelected(new Set()); }}>
+              {archivedSelection.length > 0 && (
+                <button className="btn small" onClick={() => { s.restore(archivedSelection); setSelected(new Set()); }}>
                   <ArchiveRestore size={14} /> Restore
                 </button>
-              ) : (
-                <button className="btn small" onClick={() => { s.archive(sel); setSelected(new Set()); }}>
+              )}
+              {activeSelection.length > 0 && (
+                <button className="btn small" onClick={() => { s.archive(activeSelection); setSelected(new Set()); }}>
                   <Archive size={14} /> Archive
                 </button>
               )}

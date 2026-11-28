@@ -65,11 +65,22 @@
   flex: 1;
   align-self: stretch;
 }
+.title-navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.title-navigation > .icon-btn,
+.title-navigation .search-pill > svg {
+  flex: none;
+}
 .search-pill {
   display: flex;
   align-items: center;
   gap: 8px;
   width: min(440px, 42vw);
+  min-width: 0;
   height: 28px;
   padding: 0 6px 0 10px;
   border-radius: 8px;
@@ -83,6 +94,7 @@
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .search-pill:hover {
   background: color-mix(in oklab, var(--text) 7%, transparent);
@@ -113,6 +125,16 @@
 .win-btn.close:hover {
   background: #e81123;
   color: white;
+}
+
+@media (max-width: 580px) {
+  .titlebar .brand-name,
+  .search-pill kbd {
+    display: none;
+  }
+  .win-btn {
+    width: 36px;
+  }
 }
 
 /* ───────────────────────── Sidebar ───────────────────────── */

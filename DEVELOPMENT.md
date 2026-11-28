@@ -48,6 +48,8 @@ Other suites, same pattern: `e2e-library.mjs run|verify`, `e2e-editing.mjs run|v
 
 `e2e-polish.mjs run|verify` covers the palette, collections, templates, split view and custom colours; `e2e-sync.ps1 -Root <dir>` runs two app instances against a shared sync folder.
 
+`e2e-links-capture.mjs create|verify` exercises note links, filename search, and capture append from Quick Capture and the clip queue. Run `create` on an empty test library and run `verify` after restarting with the same `SCRATCH_DATA_DIR`. The clipboard entry point uses a mock in `npm test`.
+
 Web clipper: `scripts/e2e-clipper.ps1 -Root <dir>` sends clips the way a browser does (directly and through `cmd`, with Scratch closed and running; every Scratch starts hidden). `scripts/e2e-clipper-browser.ps1 -Root <dir>` runs the real extension in headless Edge against the release build (it points Edge's native-messaging key at that build for the test and restores it).
 
 **Everything at once:** with `npm run dev` running and the debug exe built (`cargo build` in `src-tauri`), `scripts/e2e-all.ps1 -Root <emptyDir>` runs every suite on fresh data folders. (If the first suite times out right after a frontend edit, Vite was still re-bundling; run it again.)

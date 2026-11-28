@@ -8,7 +8,7 @@ import { flushAll, knownHlc, startAutosave } from './autosave';
 import { startSystem } from './system';
 import { startBackups } from './backups';
 import { startSync } from './sync';
-import { loadLibraries } from '../state/libraries';
+import { loadLibraries, useLibraries } from '../state/libraries';
 import { loadCollections } from '../state/collections';
 import { loadTemplates } from '../state/templates';
 import { startClips } from './clips';
@@ -86,7 +86,7 @@ export async function boot() {
   const tags = await backend.listTags();
   useStore.getState().setTagColors(Object.fromEntries(tags.map((t) => [t.name, t.color])));
 
-  startAutosave();
+  startAutosave(useLibraries.getState().active);
   startBackups();
   startSync();
 

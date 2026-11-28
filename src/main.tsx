@@ -15,6 +15,7 @@ import { initSettings } from './state/settings';
 import { boot } from './persist/boot';
 import { isTauri } from './lib/platform';
 import { startUpdateChecks } from './persist/updates';
+import { startNavigation } from './state/navigation';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
@@ -48,6 +49,7 @@ async function start() {
     );
     return;
   }
+  startNavigation();
   root.render(
     <React.StrictMode>
       <App />

@@ -79,26 +79,30 @@ if (phase === 'create') {
   if (o !== want) fail(`before restart: ${o}`);
   else ok(`arranged: ${o}`);
   await page.locator('.side-group[aria-label="Projects"] .group-head').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Close its 2 notes' }).click();
-  await page.locator('.side-group[aria-label="Projects"] .row').first().waitFor({ state: 'detached' });
+  await page.getByRole('menuitem', { name: 'Close group' }).click();
+  await page.locator('.side-list .side-group[aria-label="Projects"], .tab-group[aria-label="Projects"]').first().waitFor({ state: 'detached' });
   await page.waitForTimeout(800);
   await quit();
   ok('quit requested');
 } else if (phase === 'verify') {
   await page.waitForTimeout(800);
   const o = JSON.stringify(await outline());
-  const want = JSON.stringify(['[Projects: ]', '--Misc--', 'Loose note', '[Reading list: ]']);
+  const want = JSON.stringify(['--Misc--', 'Loose note', '[Reading list: ]']);
   if (o !== want) fail(`after restart: ${o}`);
   else ok(`groups, divider and order restored: ${o}`);
-  await page.locator('.side-group[aria-label="Projects"] .group-head').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'View all notes' }).click();
-  await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
-  const listed = await page.locator('.browser .note-row .nr-title').allTextContents();
+  const navigate = (name) => page.locator('.nav-row').getByText(name, { exact: true }).click();
+  await navigate('Groups');
+  const projects = page.getByRole('region', { name: 'Projects', exact: true });
+  await projects.getByRole('button', { name: 'Reopen group' }).waitFor();
+  await projects.getByRole('button', { name: /^Projects / }).click();
+  const listed = await projects.locator('.group-page-note .group-note-title').allTextContents();
   if (listed.length !== 3 || !listed.includes('Projects closed')) fail(`group list: ${listed.join(', ')}`);
   else ok('group view lists the notes after restart');
-  await page.getByRole('button', { name: 'Reopen all' }).click();
+  await projects.getByRole('button', { name: 'Reopen group' }).click();
+  await projects.getByRole('button', { name: 'Close group' }).waitFor();
+  await page.keyboard.press('Escape');
   const back = JSON.stringify(await outline());
-  if (!back.includes('[Projects: Projects closed, Projects one, Projects two]')) fail(`could not reopen the group: ${back}`);
+  if (!back.includes('[Projects: Projects one, Projects two, Projects closed]')) fail(`could not reopen the group: ${back}`);
   else ok('reopened all group tabs from the saved workspace');
   const color = await page.$eval('.side-group', (el) => el.style.getPropertyValue('--gc'));
   if (!color.includes('--tab-')) fail(`group colour lost (${color})`);
@@ -129,6 +133,14 @@ if (phase === 'create') {
     const tags = await libraryRow(title).locator('.nr-tags').innerText();
     if (!tags.includes('Handoff') || !tags.includes('Follow-up')) fail(`bulk tags missing on ${title}`);
   }
+  await page.getByRole('button', { name: 'Remove tags…' }).click();
+  const remove = page.getByRole('dialog', { name: 'Remove tags' });
+  await remove.getByRole('checkbox', { name: 'Handoff' }).check();
+  await remove.getByRole('button', { name: 'Remove tags', exact: true }).click();
+  for (const title of ['Projects two', 'Loose note']) {
+    const tags = await libraryRow(title).locator('.nr-tags').innerText();
+    if (tags.includes('Handoff') || !tags.includes('Follow-up')) fail(`bulk removal kept or removed the wrong tags on ${title}`);
+  }
   await page.getByRole('button', { name: 'Move to group…' }).click();
   await page.getByRole('menuitem', { name: 'New group…', exact: true }).click();
   await page.getByLabel('Name (e.g. Projects)').fill('Handoff');
@@ -149,6 +161,37 @@ if (phase === 'create') {
   await page.getByRole('heading', { name: 'Handoff', exact: true }).waitFor();
   if (!await page.locator('.sidebar').isVisible() || !await page.locator('.tabbar').isVisible()) fail('focus mode did not restore navigation');
   else ok('focus mode restored the group view and workspace');
+
+  // Archived notes appear in All notes regardless of whether their tab is open.
+  for (const title of ['Pantry archived tab', 'Pantry archived closed']) {
+    await note(title);
+    await page.locator(row(title)).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
+  }
+  await navigate('Archive');
+  await libraryRow('Pantry archived tab').click();
+  await navigate('Library');
+  const filter = page.getByPlaceholder('Filter library…');
+  await filter.fill('Pantry archived');
+  for (const title of ['Pantry archived tab', 'Pantry archived closed']) {
+    if (!(await libraryRow(title).locator('.nr-badge').allTextContents()).includes('archived')) fail(`Library omitted ${title}`);
+  }
+  if (!await libraryRow('Pantry archived tab').getByText('open', { exact: true }).count()) fail('Library omitted the open badge on the archived tab');
+  else ok('Library includes open and closed archived notes');
+
+  await libraryRow('Pantry archived closed').click();
+  const backButton = page.getByRole('button', { name: 'Go back', exact: true });
+  const forward = page.getByRole('button', { name: 'Go forward', exact: true });
+  await backButton.click();
+  await filter.waitFor();
+  if (await filter.inputValue() !== 'Pantry archived') fail('Back lost the Library filter');
+  await forward.click();
+  await page.locator('.tab.active .tab-title').getByText('Pantry archived closed', { exact: true }).waitFor();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await filter.waitFor();
+  await navigate('Groups');
+  if (!(await forward.isDisabled())) fail('Forward kept a superseded visit after new navigation');
+  else ok('Back, Forward, filter restoration and new navigation work');
   await quit();
 }
 await browser.close().catch(() => {});

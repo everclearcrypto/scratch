@@ -128,6 +128,7 @@ export function EditorPane({ noteId, active, secondary = false }: { noteId: stri
         handleClick: (_view, _pos, event) => {
           const a = (event.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
           if (a && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
             void openLink(a.getAttribute('href') ?? '');
             return true;
           }

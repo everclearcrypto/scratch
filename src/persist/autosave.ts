@@ -19,7 +19,7 @@ export const useSaveStatus = create<{ state: SaveState; error: string | null; at
   at: Date.now(),
 }));
 
-const WS_KEYS: (keyof Workspace)[] = ['openIds', 'activeId', 'closedStack', 'sidebarWidth', 'alwaysOnTop', 'layout', 'dividers', 'collapsed'];
+const WS_KEYS: (keyof Workspace)[] = ['openIds', 'activeId', 'closedStack', 'sidebarWidth', 'alwaysOnTop', 'layout', 'dividers', 'collapsed', 'closedGroups'];
 
 /** Content clock each note's text is based on (sent as baseHlc). */
 export const knownHlc = new Map<string, string>();
@@ -41,6 +41,7 @@ const groupsDeleted = new Set<string>();
 let workspaceDirty = false;
 let timer: number | undefined;
 let chain: Promise<void> = Promise.resolve();
+let libraryId: string | undefined;
 
 export function toSave(n: Note): NoteSave {
   return {
@@ -78,6 +79,7 @@ export function workspaceOf(s: AppState): Workspace {
     layout: s.layout,
     dividers: s.dividers,
     collapsed: s.collapsed,
+    closedGroups: s.closedGroups,
   };
 }
 
@@ -109,13 +111,13 @@ async function run() {
     if (groupSaves.length) await backend.saveGroups(groupSaves);
     const saves = ids.map((id) => s.notes[id]).filter(Boolean).map(toSave);
     if (saves.length) {
-      const out = await backend.saveNotes(saves);
+      const out = await backend.saveNotes(saves, libraryId);
       for (const [id, h] of Object.entries(out?.hlcs ?? {})) knownHlc.set(id, h);
       if (out?.conflicts?.length) onConflicts(out.conflicts);
     }
-    if (del.length) await backend.deleteNotes(del);
+    if (del.length) await backend.deleteNotes(del, libraryId);
     if (gDel.length) await backend.deleteGroups(gDel);
-    if (ws) await backend.setKv('workspace', JSON.stringify(workspaceOf(s)));
+    if (ws) await backend.setKv('workspace', JSON.stringify(workspaceOf(s)), libraryId);
     if (!pending()) useSaveStatus.setState({ state: 'saved', error: null, at: Date.now() });
   } catch (e) {
     // Put everything back; the newest in-memory state is written on retry.
@@ -142,7 +144,18 @@ export async function flushAll() {
   await flush();
 }
 
-export function startAutosave() {
+/** A transition that would close or replace the current workspace needs a successful save. */
+export async function flushRequired() {
+  do {
+    await flushAll();
+    const result = useSaveStatus.getState();
+    if (result.state === 'error') throw new Error(result.error ?? 'Could not save your changes');
+    flushEditors();
+  } while (pending());
+}
+
+export function startAutosave(activeLibraryId: string) {
+  libraryId = activeLibraryId;
   useStore.subscribe((s, prev) => {
     let changed = false;
     if (s.notes !== prev.notes) {
