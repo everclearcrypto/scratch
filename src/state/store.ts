@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import type { JSONContent } from '@tiptap/react';
 import { TAB_COLORS, type Note, type NoteDraft, type NoteFormat, type NoteGroup, type NoteStatus, type TabColor } from '../types';
 import { displayTitle, isEffectivelyEmpty, newId } from '../lib/notes';
-import { applyDrop, arrange, dividerKey, groupKey, groupOf, isGroupKey, membersByGroup, type Divider } from '../lib/arrange';
+import { applyDrop, arrange, canReopenGroupNote, dividerKey, groupKey, groupOf, isGroupKey, membersByGroup, notesInGroup, type Divider } from '../lib/arrange';
+import { flushEditors } from '../editor/editorRegistry';
 import { useSettings } from './settings';
 
 // Workspace + notes. Persistence (persist/autosave.ts) watches this store and
@@ -57,6 +58,7 @@ export interface AppState extends Workspace {
 
   saveToLibrary: (id: string, opts: { title: string | null; tags: string[]; close: boolean }) => void;
   setTags: (id: string, tags: string[]) => void;
+  addTags: (ids: string[], tags: string[]) => number;
   setSyntax: (id: string, syntax: string | null) => void;
   /** null: follow the setting again. */
   setLineNumbers: (id: string, on: boolean | null) => void;
@@ -83,6 +85,8 @@ export interface AppState extends Workspace {
   /** Remove the group; its notes stay where they are, loose. */
   ungroup: (id: string) => void;
   newNoteInGroup: (groupId: string) => void;
+  /** Reopen the group's eligible closed notes and return whether any opened. */
+  reopenGroup: (groupId: string) => boolean;
   /** Divider after this item (note id or layout key), or at the end. */
   addDivider: (after: string | null) => string;
   setDividerLabel: (id: string, label: string) => void;
@@ -286,7 +290,8 @@ export const useStore = create<AppState>((set, get) => ({
 
   close: (id) => get().closeMany([id]),
 
-  closeMany: (ids) =>
+  closeMany: (ids) => {
+    flushEditors(ids);
     set((s) => {
       const closing = new Set(ids.filter((id) => s.openIds.includes(id)));
       if (!closing.size) return s;
@@ -308,7 +313,8 @@ export const useStore = create<AppState>((set, get) => ({
       }
       closedStack = closedStack.slice(-50);
       return { openIds, activeId, notes, closedStack };
-    }),
+    });
+  },
 
   reopenClosed: () => {
     const s = get();
@@ -403,6 +409,23 @@ export const useStore = create<AppState>((set, get) => ({
     get().showToast(wasLibrary ? 'Library note updated' : close ? 'Saved to Library and closed' : 'Saved to Library');
   },
   setTags: (id, tags) => patch(id, { tags: cleanTags(tags) }),
+  addTags: (ids, tags) => {
+    const additions = cleanTags(tags);
+    if (!additions.length) return 0;
+    const s = get();
+    const notes = { ...s.notes };
+    let changed = 0;
+    for (const id of new Set(ids)) {
+      const note = notes[id];
+      if (!note || note.status === 'trashed') continue;
+      const merged = cleanTags([...note.tags, ...additions]);
+      if (merged.length === note.tags.length) continue;
+      notes[id] = { ...note, tags: merged };
+      changed++;
+    }
+    if (changed) set({ notes });
+    return changed;
+  },
   setSyntax: (id, syntax) => patch(id, { syntax }),
   setLineNumbers: (id, on) => patch(id, { lineNumbers: on }),
 
@@ -561,6 +584,32 @@ export const useStore = create<AppState>((set, get) => ({
     const id = get().newNote();
     get().moveToGroup([id], groupId);
     get().toggleCollapsed(groupId, false);
+  },
+  reopenGroup: (groupId) => {
+    const s = get();
+    if (!s.groups[groupId]) return false;
+    const members = notesInGroup(s.notes, groupId).filter(canReopenGroupNote);
+    const open = new Set(s.openIds);
+    const closed = members.filter((note) => !open.has(note.id));
+    if (!closed.length) return false;
+
+    // Reuse the session's close order where available. Older notes use creation order.
+    const closeOrder = new Map(s.closedStack.map((id, index) => [id, index]));
+    closed.sort((a, b) =>
+      (closeOrder.get(a.id) ?? s.closedStack.length) - (closeOrder.get(b.id) ?? s.closedStack.length) ||
+      a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+    );
+    const reopened = new Set(closed.map((note) => note.id));
+    const active = members.find((note) => note.id === s.activeId)
+      ?? members.reduce((latest, note) => note.openedAt > latest.openedAt ? note : latest);
+    set({
+      openIds: [...s.openIds, ...reopened],
+      activeId: active.id,
+      closedStack: s.closedStack.filter((id) => !reopened.has(id)),
+      collapsed: s.collapsed.filter((id) => id !== groupId),
+      notes: active.id === s.activeId ? s.notes : { ...s.notes, [active.id]: { ...active, openedAt: Date.now() } },
+    });
+    return true;
   },
   addDivider: (after) => {
     const id = newId();

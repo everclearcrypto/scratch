@@ -11,6 +11,7 @@ import { QuickSwitcher } from './components/QuickSwitcher';
 import { SettingsPanel } from './components/SettingsPanel';
 import { ImportDialog } from './components/ImportDialog';
 import { SaveDialog } from './components/SaveDialog';
+import { BulkTagDialog } from './components/BulkTagDialog';
 import { VersionHistory } from './components/VersionHistory';
 import { useUi } from './components/uiStore';
 import { ConfirmDialog, Lightbox, PromptDialog } from './components/Overlays';
@@ -28,7 +29,8 @@ function useGlobalShortcuts() {
       const settings = useSettings.getState();
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      const dialogOpen = ui.saveDialogId || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.lightbox;
+      const dialogOpen = ui.saveDialogId || ui.bulkTagIds || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.prompt || ui.lightbox;
+      const browsing = ui.view && !ui.focusMode;
       let handled = true;
       if (ctrl && !e.shiftKey && k === 'n') {
         ui.setView(null);
@@ -45,24 +47,26 @@ function useGlobalShortcuts() {
       else if ((ctrl && e.shiftKey && k === 'p') || (ctrl && !e.shiftKey && k === 'k')) ui.setPalette(!ui.paletteOpen);
       else if (ctrl && e.shiftKey && k === 'f') ui.setView(ui.view === 'search' ? null : 'search');
       else if (ctrl && e.shiftKey && k === 'd' && settings.showToday) void openDaily();
-      else if (e.altKey && e.shiftKey && !ctrl && (e.code === 'KeyD' || e.code === 'KeyT') && !ui.view && !dialogOpen)
+      else if (ctrl && e.altKey && !e.shiftKey && e.key === 'Enter' && !dialogOpen) {
+        if (!e.repeat) ui.toggleFocusMode();
+      } else if (e.altKey && e.shiftKey && !ctrl && (e.code === 'KeyD' || e.code === 'KeyT') && !browsing && !dialogOpen)
         insertTimestamp(e.code === 'KeyD' ? 'date' : 'time');
-      else if (ctrl && !e.shiftKey && (k === 'f' || k === 'h') && s.activeId && !ui.view && !dialogOpen)
+      else if (ctrl && !e.shiftKey && (k === 'f' || k === 'h') && s.activeId && !browsing && !dialogOpen)
         ui.openFind(k === 'h' ? 'replace' : 'find', window.getSelection()?.toString() ?? '');
       else if (ctrl && !e.shiftKey && k === 'o') void openFiles();
       else if (ctrl && e.shiftKey && k === 's') void saveCopy(s.activeId);
       else if (ctrl && !e.shiftKey && k === 's') s.activeId && ui.setSaveDialog(s.activeId);
       else if (ctrl && e.shiftKey && k === 'h') s.activeId && ui.setHistory(s.activeId);
       else if (ctrl && e.key === ',') ui.setSettings(!ui.settingsOpen);
-      else if (ctrl && e.key === '\\') settings.set({ showSidebar: !settings.showSidebar });
+      else if (ctrl && e.key === '\\' && !ui.focusMode) settings.set({ showSidebar: !settings.showSidebar });
       else if (ctrl && !e.shiftKey && /^[1-9]$/.test(e.key)) {
         const id = e.key === '9' ? s.openIds.at(-1) : s.openIds[Number(e.key) - 1];
         if (id) {
           s.activate(id);
           ui.setView(null);
         }
-      } else if (e.key === 'F2' && s.activeId && !ui.view) s.setRenaming({ id: s.activeId, where: settings.showTabs ? 'tab' : 'sidebar' });
-      else if (e.key === 'Escape' && ui.view && !dialogOpen && !s.switcherOpen) ui.setView(null);
+      } else if (e.key === 'F2' && s.activeId && !browsing && !ui.focusMode) s.setRenaming({ id: s.activeId, where: settings.showTabs ? 'tab' : 'sidebar' });
+      else if (e.key === 'Escape' && browsing && !dialogOpen && !s.switcherOpen && !ui.paletteOpen) ui.setView(null);
       else if (e.key === 'F5' || (ctrl && k === 'r')) {
         /* swallow browser reload */
       } else handled = false;
@@ -101,8 +105,9 @@ export default function App() {
   useGlobalShortcuts();
   const showSidebar = useSettings((s) => s.showSidebar);
   const showStatus = useSettings((s) => s.showStatus);
+  const focusMode = useUi((s) => s.focusMode);
   return (
-    <div className={`app${showStatus ? '' : ' no-status'}`}>
+    <div className={`app${showStatus ? '' : ' no-status'}${focusMode ? ' focus-mode' : ''}`}>
       <TitleBar />
       <div className="main">
         {showSidebar && <Sidebar />}
@@ -114,6 +119,7 @@ export default function App() {
       <SettingsPanel />
       <ImportDialog />
       <SaveDialog />
+      <BulkTagDialog />
       <VersionHistory />
       <ConfirmDialog />
       <PromptDialog />

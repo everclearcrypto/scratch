@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 — 2026-11-27
+
+- Right-click a group for **View all notes** or **Reopen all**. Reopening a group restores its closed scratchpads and saved notes together.
+- Select multiple notes in the Library to **Apply tags** or **Move to group**. Existing tags are kept, and moving a note leaves it open or closed as before.
+- Press **Ctrl+Alt+Enter** or use the title bar to toggle **Focus mode**. It gives the active note the full writing area and restores your layout when you leave.
+- Closing a tab now keeps text you just typed, even if autosave has yet to run. Rich notes containing only an attachment are also kept.
+- The **Start typing…** placeholder stays beside the gutter when rich-text row numbering is on.
+
 ## 0.11.1 — 2026-11-27
 
 - Empty groups appear in the sidebar and tab bar as soon as you create them. Drag a group title to move it, or right-click an empty group and choose **Delete group**.

@@ -160,6 +160,13 @@
   font-size: 12.5px;
   padding: 7px 8px;
 }
+.bulk-tag-dialog .tag-suggest {
+  position: static;
+  flex: 0 0 100%;
+  max-height: 132px;
+  overflow-y: auto;
+  box-shadow: none;
+}
 
 .tag-bar {
   display: flex;
@@ -477,6 +484,7 @@ select {
 }
 .bulk-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0 12px 12px;

@@ -314,10 +314,13 @@
 }
 
 /* Placeholder */
-.prose p.is-editor-empty:first-child::before {
+.prose p.is-editor-empty:first-child {
+  position: relative;
+}
+.prose p.is-editor-empty:first-child::after {
   content: attr(data-placeholder);
-  float: left;
-  height: 0;
+  position: absolute;
+  inset: 0 0 auto;
   color: var(--faint);
   pointer-events: none;
 }
@@ -416,9 +419,13 @@
 .prose.numbered > h2::before { --num-scale: 0.55; }
 .prose.numbered > h3::before { --num-scale: 0.65; }
 .prose.numbered > pre::before { --num-scale: 0.85; font-family: var(--font-editor); }
-/* Blockquotes are positioned (for their bar), so reach back to the page's edge. */
+/* These rows are positioned, so reach back to the page's edge. */
+.prose.numbered > p.is-editor-empty:first-child::before,
 .prose.numbered blockquote > :not(ul):not(ol)::before {
   left: calc(-1 * var(--pad));
+}
+.prose.numbered > p.is-editor-empty:first-child::before {
+  top: 0;
 }
 .prose.numbered > hr::before {
   line-height: 0;

@@ -39,7 +39,12 @@ export function TagChip({ name, onRemove, onClick }: { name: string; onRemove?: 
 }
 
 /** Chips + text field with autocomplete. Enter or comma adds a tag. */
-export function TagInput({ value, onChange, autoFocus }: { value: string[]; onChange: (tags: string[]) => void; autoFocus?: boolean }) {
+export function TagInput({ value, onChange, autoFocus, onDraftChange }: {
+  value: string[];
+  onChange: (tags: string[]) => void;
+  autoFocus?: boolean;
+  onDraftChange?: (draft: string) => void;
+}) {
   const all = useAllTags();
   const [text, setText] = useState('');
   const [sel, setSel] = useState(0);
@@ -49,13 +54,16 @@ export function TagInput({ value, onChange, autoFocus }: { value: string[]; onCh
   const suggestions = all.filter((t) => !lower.has(t.toLowerCase()) && (!q || t.toLowerCase().includes(q))).slice(0, 8);
   const exact = all.some((t) => t.toLowerCase() === q);
 
-  const add = (t: string) => {
-    if (!t.trim()) return;
-    // Reuse the existing spelling of a known tag.
-    const known = all.find((x) => x.toLowerCase() === t.trim().toLowerCase());
-    onChange(cleanTags([...value, known ?? t]));
-    setText('');
+  const updateDraft = (draft: string) => {
+    setText(draft);
+    onDraftChange?.(draft);
     setSel(0);
+  };
+  const add = (tags: string[]) => {
+    // Reuse the existing spelling of known tags.
+    const names = cleanTags(tags).map((tag) => all.find((x) => x.toLowerCase() === tag.toLowerCase()) ?? tag);
+    if (names.length) onChange(cleanTags([...value, ...names]));
+    updateDraft('');
   };
 
   return (
@@ -69,16 +77,16 @@ export function TagInput({ value, onChange, autoFocus }: { value: string[]; onCh
         value={text}
         placeholder={value.length ? '' : 'Add tags…'}
         onChange={(e) => {
-          const v = e.target.value;
-          if (v.includes(',')) v.split(',').slice(0, -1).forEach(add);
-          setText(v.includes(',') ? (v.split(',').pop() ?? '') : v);
-          setSel(0);
+          const parts = e.target.value.split(',');
+          const draft = parts.pop() ?? '';
+          if (parts.length) add(parts);
+          updateDraft(draft);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (text.trim() || suggestions.length)) {
             e.preventDefault();
             e.stopPropagation();
-            add(q && !suggestions[sel]?.toLowerCase().startsWith(q) ? text : (suggestions[sel] ?? text));
+            add([q && !suggestions[sel]?.toLowerCase().startsWith(q) ? text : (suggestions[sel] ?? text)]);
           } else if (e.key === 'Backspace' && !text && value.length) {
             onChange(value.slice(0, -1));
           } else if (e.key === 'ArrowDown') {
@@ -93,12 +101,12 @@ export function TagInput({ value, onChange, autoFocus }: { value: string[]; onCh
       {(text || document.activeElement === input.current) && (suggestions.length > 0 || (q && !exact)) && (
         <div className="tag-suggest">
           {suggestions.map((t, i) => (
-            <button key={t} className={i === sel ? 'sel' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => add(t)}>
+            <button key={t} className={i === sel ? 'sel' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => add([t])}>
               <TagChip name={t} />
             </button>
           ))}
           {q && !exact && (
-            <button className="create" onMouseDown={(e) => e.preventDefault()} onClick={() => add(text)}>
+            <button className="create" onMouseDown={(e) => e.preventDefault()} onClick={() => add([text])}>
               Create “{text.trim()}”
             </button>
           )}

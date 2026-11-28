@@ -5,7 +5,7 @@ import { displayTitle } from '../lib/notes';
 import type { Note } from '../types';
 import { useStore } from '../state/store';
 import { useSettings } from '../state/settings';
-import { useEditors } from '../editor/editorRegistry';
+import { getFindTarget, useEditors } from '../editor/editorRegistry';
 import { ensureLoaded } from '../persist/boot';
 import { isTauri } from '../lib/platform';
 import { openFiles } from '../lib/actions';
@@ -58,9 +58,9 @@ function EmptyState() {
 }
 
 /** Right-hand note in split view. Editable; the toolbar stays with the left note. */
-function SplitCard({ note }: { note: Note }) {
+function SplitCard({ note, hidden }: { note: Note; hidden: boolean }) {
   return (
-    <div className="editor-card split-card">
+    <div className="editor-card split-card" hidden={hidden}>
       <div className="split-head">
         <NoteIcon note={note} size={14} />
         <span className="split-title">{displayTitle(note)}</span>
@@ -101,6 +101,8 @@ export function Workspace() {
   const showTabs = useSettings((s) => s.showTabs);
   const showToolbar = useSettings((s) => s.showToolbar);
   const view = useUi((s) => s.view);
+  const focusMode = useUi((s) => s.focusMode);
+  const browsing = !!view && !focusMode;
   const lru = useRef<string[]>([]);
   const splitId = useUi((s) => s.splitId);
   const splitNote = useStore((s) => (splitId ? s.notes[splitId] : undefined));
@@ -122,6 +124,12 @@ export function Workspace() {
     if (activeNote && !activeNote.loaded) void ensureLoaded(activeNote.id);
   }, [activeNote]);
 
+  useEffect(() => {
+    if (!focusMode || !activeId) return;
+    const frame = requestAnimationFrame(() => getFindTarget(activeId)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusMode, activeId, activeNote?.loaded]);
+
   const info = useMemo(() => {
     const list = meta.split(',');
     return Object.fromEntries(openIds.map((id, i) => [id, { format: list[i]?.split(':')[0], loaded: list[i]?.endsWith(':1') }]));
@@ -136,20 +144,20 @@ export function Workspace() {
   }, [activeId, openIds]);
 
   return (
-    <section className={`workspace${showTabs ? '' : ' no-tabs'}`}>
+    <section className={`workspace${showTabs && !focusMode ? '' : ' no-tabs'}`}>
       {(openIds.length > 0 || hasGroups) && showTabs && <TabBar />}
       {view ? (
-        <div className="editor-card browser-card">
+        <div className="editor-card browser-card" hidden={!browsing}>
           <Browser />
         </div>
       ) : null}
       {openIds.length === 0 ? (
-        !view && <EmptyState />
+        !browsing && <EmptyState />
       ) : (
         // Hidden (not unmounted) while a list view is open, so editors keep their undo history.
-        <div className="cards" hidden={!!view}>
+        <div className="cards" hidden={browsing}>
         <div className="editor-card">
-          {showToolbar &&
+          {showToolbar && !focusMode &&
             (activeNote?.format === 'rich' && activeEditor && !activeEditor.isDestroyed ? (
               <Toolbar editor={activeEditor} />
             ) : activeNote?.format === 'plain' ? (
@@ -172,7 +180,7 @@ export function Workspace() {
               )}
           </div>
         </div>
-        {splitNote?.loaded && <SplitCard note={splitNote} />}
+        {splitNote?.loaded && <SplitCard note={splitNote} hidden={focusMode} />}
         </div>
       )}
     </section>

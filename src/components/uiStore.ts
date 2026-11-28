@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts' | 'collection';
+export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts' | 'collection' | 'group';
 
 export interface ConfirmRequest {
   title: string;
@@ -29,8 +29,10 @@ export const useUi = create<{
   importOpen: boolean;
   /** Library-style list shown in place of the editor; null = editing. */
   view: BrowserView | null;
-  /** Tag filter applied when the Library view opens (from the Tags view). */
-  viewTag: string | null;
+  /** Tag name, collection ID, or group ID, depending on the view. */
+  viewKey: string | null;
+  focusMode: boolean;
+  bulkTagIds: string[] | null;
   /** Note whose Save to Library / tags dialog is open. */
   saveDialogId: string | null;
   /** Note whose tags are being edited in place (tag bar under the toolbar). */
@@ -51,7 +53,9 @@ export const useUi = create<{
   lightbox: string | null;
   setSettings: (open: boolean) => void;
   setImport: (open: boolean) => void;
-  setView: (view: BrowserView | null, tag?: string | null) => void;
+  setView: (view: BrowserView | null, key?: string | null) => void;
+  toggleFocusMode: () => void;
+  setBulkTagIds: (ids: string[] | null) => void;
   setSaveDialog: (id: string | null) => void;
   setTagEdit: (id: string | null) => void;
   setChangelog: (open: boolean) => void;
@@ -68,7 +72,9 @@ export const useUi = create<{
   settingsOpen: false,
   importOpen: false,
   view: null,
-  viewTag: null,
+  viewKey: null,
+  focusMode: false,
+  bulkTagIds: null,
   saveDialogId: null,
   tagEditId: null,
   changelogOpen: false,
@@ -82,7 +88,9 @@ export const useUi = create<{
   lightbox: null,
   setSettings: (open) => set({ settingsOpen: open }),
   setImport: (open) => set({ importOpen: open }),
-  setView: (view, tag = null) => set({ view, viewTag: tag }),
+  setView: (view, key = null) => set((s) => ({ view, viewKey: key, focusMode: view ? false : s.focusMode, bulkTagIds: null })),
+  toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
+  setBulkTagIds: (ids) => set({ bulkTagIds: ids }),
   setSaveDialog: (id) => set({ saveDialogId: id }),
   setTagEdit: (id) => set({ tagEditId: id }),
   setChangelog: (open) => set({ changelogOpen: open }),

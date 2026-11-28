@@ -193,9 +193,8 @@ export function EditorPane({ noteId, active, secondary = false }: { noteId: stri
   );
 
   useEffect(() => {
-    const key = secondary ? `${noteId}#split` : noteId;
     if (!secondary) register(noteId, editor);
-    registerFlusher(key, () => flush.current());
+    registerFlusher(noteId, () => flush.current(), secondary);
     if (!secondary) registerFindTarget(
       noteId,
       editor && {
@@ -209,7 +208,7 @@ export function EditorPane({ noteId, active, secondary = false }: { noteId: stri
     );
     return () => {
       if (!secondary) register(noteId, null);
-      registerFlusher(key, null);
+      registerFlusher(noteId, null, secondary);
       if (!secondary) registerFindTarget(noteId, null);
     };
   }, [editor, noteId, register, secondary]);

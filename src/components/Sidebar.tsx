@@ -26,7 +26,7 @@ function useCounts(): Record<BrowserView, number> {
   const openIds = useStore((s) => s.openIds);
   const closed = useStore((s) => s.closedStack);
   return useMemo(() => {
-    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0, collection: 0 };
+    const c = { inbox: 0, library: 0, recent: 0, tags: 0, archive: 0, trash: 0, search: 0, conflicts: 0, collection: 0, group: 0 };
     const open = new Set(openIds);
     const tags = new Set<string>();
     for (const n of Object.values(notes)) {
@@ -49,7 +49,7 @@ function CollectionRows() {
   const list = useCollections((c) => c.list);
   const notes = useStore((s) => s.notes);
   const view = useUi((s) => s.view);
-  const viewTag = useUi((s) => s.viewTag);
+  const viewKey = useUi((s) => s.viewKey);
   const showMenu = useMenu((s) => s.show);
   const counts = useMemo(() => {
     const all = Object.values(notes);
@@ -62,9 +62,9 @@ function CollectionRows() {
       {list.map((c) => (
         <button
           key={c.id}
-          className={`nav-row${view === 'collection' && viewTag === c.id ? ' active' : ''}`}
+          className={`nav-row${view === 'collection' && viewKey === c.id ? ' active' : ''}`}
           title={describeFilter(c.filter)}
-          onClick={() => useUi.getState().setView(view === 'collection' && viewTag === c.id ? null : 'collection', c.id)}
+          onClick={() => useUi.getState().setView(view === 'collection' && viewKey === c.id ? null : 'collection', c.id)}
           onContextMenu={(e) => {
             e.preventDefault();
             showMenu(e.clientX, e.clientY, [

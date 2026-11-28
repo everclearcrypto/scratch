@@ -84,6 +84,7 @@ export function allCommands(): Command[] {
   cmds.push(
     { id: 'whats-new', label: "What's new", group: 'App', keywords: 'changelog release notes version history updates', run: () => ui.setChangelog(true) },
     { id: 'settings', label: 'Open settings', group: 'App', shortcut: 'Ctrl+,', keywords: 'preferences options', run: () => ui.setSettings(true) },
+    { id: 'focus-mode', label: ui.focusMode ? 'Exit Focus mode' : 'Enter Focus mode', group: 'View', shortcut: 'Ctrl+Alt+Enter', keywords: 'distraction free', run: ui.toggleFocusMode },
     { id: 'toggle-sidebar', label: settings.showSidebar ? 'Hide sidebar' : 'Show sidebar', group: 'View', shortcut: 'Ctrl+\\', run: () => settings.set({ showSidebar: !settings.showSidebar }) },
     { id: 'toggle-tabs', label: settings.showTabs ? 'Hide tab bar' : 'Show tab bar', group: 'View', run: () => settings.set({ showTabs: !settings.showTabs }) },
     { id: 'toggle-toolbar', label: settings.showToolbar ? 'Hide formatting toolbar' : 'Show formatting toolbar', group: 'View', run: () => settings.set({ showToolbar: !settings.showToolbar }) },

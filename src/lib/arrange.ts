@@ -39,6 +39,14 @@ export function groupOf(n: Note | undefined, groups: Record<string, NoteGroup>):
   return n && !n.pinned && n.groupId && groups[n.groupId] ? n.groupId : null;
 }
 
+export function notesInGroup(notes: Record<string, Note>, groupId: string): Note[] {
+  return Object.values(notes).filter((note) => note.groupId === groupId);
+}
+
+export function canReopenGroupNote(note: Note): boolean {
+  return note.status === 'scratch' || note.status === 'library';
+}
+
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Open notes of each group, in tab order. */

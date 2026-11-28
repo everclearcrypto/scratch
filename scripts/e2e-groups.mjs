@@ -1,4 +1,4 @@
-// Sidebar groups and dividers survive a restart (real app, throwaway data dir).
+// Group restore, Library bulk actions and Focus mode (real app, throwaway data dir).
 // Run through scripts/e2e-all.ps1, or by hand like scripts/e2e.mjs:
 //   node scripts/e2e-groups.mjs create   then, after relaunch,   node scripts/e2e-groups.mjs verify
 import { chromium } from 'playwright-core';
@@ -15,6 +15,10 @@ const fail = (msg) => {
   process.exitCode = 1;
 };
 const ok = (msg) => console.log(`ok: ${msg}`);
+// Exercise the app-wide quit handler so the hidden capture window exits too.
+const quit = () => page.evaluate(() =>
+  window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'app-quit', payload: null }),
+).catch(() => {});
 
 const outline = () =>
   page.$$eval('.side-list > *', (els) =>
@@ -74,15 +78,28 @@ if (phase === 'create') {
   const want = JSON.stringify(['[Projects: Projects one, Projects two]', '--Misc--', 'Loose note', '[Reading list: ]']);
   if (o !== want) fail(`before restart: ${o}`);
   else ok(`arranged: ${o}`);
+  await page.locator('.side-group[aria-label="Projects"] .group-head').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Close its 2 notes' }).click();
+  await page.locator('.side-group[aria-label="Projects"] .row').first().waitFor({ state: 'detached' });
   await page.waitForTimeout(800);
-  await page.click('.win-btn.close');
+  await quit();
   ok('quit requested');
 } else if (phase === 'verify') {
   await page.waitForTimeout(800);
   const o = JSON.stringify(await outline());
-  const want = JSON.stringify(['[Projects: Projects one, Projects two]', '--Misc--', 'Loose note', '[Reading list: ]']);
+  const want = JSON.stringify(['[Projects: ]', '--Misc--', 'Loose note', '[Reading list: ]']);
   if (o !== want) fail(`after restart: ${o}`);
   else ok(`groups, divider and order restored: ${o}`);
+  await page.locator('.side-group[aria-label="Projects"] .group-head').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'View all notes' }).click();
+  await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+  const listed = await page.locator('.browser .note-row .nr-title').allTextContents();
+  if (listed.length !== 3 || !listed.includes('Projects closed')) fail(`group list: ${listed.join(', ')}`);
+  else ok('group view lists the notes after restart');
+  await page.getByRole('button', { name: 'Reopen all' }).click();
+  const back = JSON.stringify(await outline());
+  if (!back.includes('[Projects: Projects closed, Projects one, Projects two]')) fail(`could not reopen the group: ${back}`);
+  else ok('reopened all group tabs from the saved workspace');
   const color = await page.$eval('.side-group', (el) => el.style.getPropertyValue('--gc'));
   if (!color.includes('--tab-')) fail(`group colour lost (${color})`);
   else ok(`group colour kept (${color})`);
@@ -95,11 +112,43 @@ if (phase === 'create') {
   await page.getByRole('menuitem', { name: 'Delete group' }).click();
   if ((await outline()).some((item) => item.includes('Reading list'))) fail('deleted group still visible');
   else ok('empty group can be deleted from the tab bar');
-  await page.keyboard.press('Control+Shift+t');
-  await page.waitForTimeout(500);
-  const back = JSON.stringify(await outline());
-  if (!back.includes('[Projects: Projects one, Projects two, Projects closed]')) fail(`reopened note not back in its group: ${back}`);
-  else ok('a closed group note rejoins its group when reopened');
-  await page.click('.win-btn.close');
+
+  // Group changes from the Library apply to both open and closed notes.
+  await page.locator(row('Projects two')).click();
+  await page.keyboard.press('Control+w');
+  await page.locator('.nav-row').getByText('Library', { exact: true }).click();
+  const libraryRow = (title) => page.locator('.browser .note-row', {
+    has: page.locator('.nr-title').filter({ hasText: title }),
+  });
+  for (const title of ['Projects two', 'Loose note']) await libraryRow(title).click({ modifiers: ['Control'] });
+  await page.getByRole('button', { name: 'Apply tags…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Apply tags' });
+  await dialog.getByPlaceholder('Add tags…').fill('Handoff, Follow-up');
+  await dialog.getByRole('button', { name: 'Apply tags', exact: true }).click();
+  for (const title of ['Projects two', 'Loose note']) {
+    const tags = await libraryRow(title).locator('.nr-tags').innerText();
+    if (!tags.includes('Handoff') || !tags.includes('Follow-up')) fail(`bulk tags missing on ${title}`);
+  }
+  await page.getByRole('button', { name: 'Move to group…' }).click();
+  await page.getByRole('menuitem', { name: 'New group…', exact: true }).click();
+  await page.getByLabel('Name (e.g. Projects)').fill('Handoff');
+  await page.getByRole('button', { name: 'Create group', exact: true }).click();
+  const handoff = page.locator('.side-group[aria-label="Handoff"]');
+  const handoffTabs = await handoff.locator('.row-title').allTextContents();
+  if (JSON.stringify(handoffTabs) !== JSON.stringify(['Loose note'])) fail('bulk grouping changed whether notes were open');
+  await handoff.locator('.group-head').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'View all notes' }).click();
+  if (await page.locator('.browser .note-row').count() !== 2) fail('bulk grouping omitted a selected note');
+  else ok('bulk tags and grouping applied to open and closed notes');
+
+  // Entering Focus mode from a list and leaving it preserves the list and layout.
+  await page.keyboard.press('Control+Alt+Enter');
+  await page.locator('.app.focus-mode').waitFor();
+  if (await page.locator('.sidebar').isVisible() || await page.locator('.tabbar').isVisible()) fail('focus mode left navigation visible');
+  await page.keyboard.press('Control+Alt+Enter');
+  await page.getByRole('heading', { name: 'Handoff', exact: true }).waitFor();
+  if (!await page.locator('.sidebar').isVisible() || !await page.locator('.tabbar').isVisible()) fail('focus mode did not restore navigation');
+  else ok('focus mode restored the group view and workspace');
+  await quit();
 }
 await browser.close().catch(() => {});

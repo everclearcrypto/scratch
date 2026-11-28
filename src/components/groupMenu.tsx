@@ -1,13 +1,13 @@
-import { ChevronsDownUp, ChevronsUpDown, FolderMinus, FolderPlus, Folder, Minus, Pencil, Plus, Trash2, XCircle, Check, SeparatorHorizontal } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, FolderMinus, FolderPlus, Folder, FolderOpen, List, Minus, Pencil, Plus, Trash2, XCircle, Check, SeparatorHorizontal } from 'lucide-react';
 import { useStore } from '../state/store';
-import { groupKey, groupOf, membersByGroup } from '../lib/arrange';
+import { canReopenGroupNote, groupKey, groupOf, membersByGroup, notesInGroup } from '../lib/arrange';
 import type { MenuItem } from './ContextMenu';
 import { useUi } from './uiStore';
 
 const I = 15;
 
 /** Ask for a name, then make a group holding these notes. */
-export function newGroupFor(noteIds: string[]) {
+export function newGroupFor(noteIds: string[], onAssigned?: (name: string | null) => void) {
   useUi.getState().askText({
     title: 'New group',
     label: 'Name (e.g. Projects)',
@@ -16,6 +16,7 @@ export function newGroupFor(noteIds: string[]) {
       const s = useStore.getState();
       const id = s.createGroup(name, noteIds);
       s.toggleCollapsed(id, false);
+      onAssigned?.(name);
     },
   });
 }
@@ -46,26 +47,43 @@ export function dividerLabelPrompt(id: string) {
 }
 
 /** "Group ▸" submenu for a note's right-click menu. */
+export function groupChoices(noteIds: string[], onAssigned?: (name: string | null) => void): MenuItem[] {
+  const s = useStore.getState();
+  const current = s.notes[noteIds[0]]?.groupId;
+  const groups = Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name));
+  const move = (id: string | null) => {
+    const state = useStore.getState();
+    if (id && !state.groups[id]) return;
+    state.moveToGroup(noteIds, id);
+    onAssigned?.(id ? state.groups[id].name : null);
+  };
+  return [
+    { label: 'New group…', icon: <FolderPlus size={I} />, onSelect: () => newGroupFor(noteIds, onAssigned) },
+    ...(groups.length ? [{ kind: 'sep' as const }] : []),
+    ...groups.map((g) => {
+      const selected = g.id === current && noteIds.every((id) => s.notes[id]?.groupId === g.id);
+      return {
+        label: g.name,
+        icon: selected ? <Check size={I} /> : <span className="menu-dot" style={{ background: g.color ? `var(--tab-${g.color})` : 'var(--faint)' }} />,
+        disabled: selected,
+        onSelect: () => move(g.id),
+      };
+    }),
+    ...(noteIds.some((id) => s.notes[id]?.groupId) ? [
+      { kind: 'sep' as const },
+      { label: 'Remove from group', icon: <FolderMinus size={I} />, onSelect: () => move(null) },
+    ] : []),
+  ];
+}
+
 export function groupSubmenu(noteId: string): MenuItem {
   const s = useStore.getState();
-  const current = s.notes[noteId]?.groupId ?? null;
-  const groups = Object.values(s.groups).sort((a, b) => a.name.localeCompare(b.name));
+  const current = s.notes[noteId]?.groupId;
   return {
     kind: 'sub',
     label: current && s.groups[current] ? `Group: ${s.groups[current].name}` : 'Add to group',
     icon: <Folder size={I} />,
-    items: [
-      { label: 'New group…', icon: <FolderPlus size={I} />, onSelect: () => newGroupFor([noteId]) },
-      ...(groups.length ? [{ kind: 'sep' as const }] : []),
-      ...groups.map((g) => ({
-        label: g.name,
-        icon: g.id === current ? <Check size={I} /> : <span className="menu-dot" style={{ background: g.color ? `var(--tab-${g.color})` : 'var(--faint)' }} />,
-        onSelect: () => {
-          if (g.id !== current) useStore.getState().moveToGroup([noteId], g.id);
-        },
-      })),
-      ...(current ? [{ kind: 'sep' as const }, { label: 'Remove from group', icon: <FolderMinus size={I} />, onSelect: () => useStore.getState().moveToGroup([noteId], null) }] : []),
-    ],
+    items: groupChoices([noteId]),
   };
 }
 
@@ -81,11 +99,22 @@ export function groupMenu(id: string): MenuItem[] {
   const g = s.groups[id];
   if (!g) return [];
   const open = membersByGroup(s).get(id) ?? [];
+  const members = notesInGroup(s.notes, id);
+  const canReopen = members.some((n) => canReopenGroupNote(n) && !s.openIds.includes(n.id));
   const folded = s.collapsed.includes(id);
   return [
     { label: 'Rename…', icon: <Pencil size={I} />, onSelect: () => renameGroupPrompt(id) },
     { kind: 'colors', value: g.color, onPick: (c) => useStore.getState().setGroupColor(id, c) },
     { label: 'New note in group', icon: <Plus size={I} />, onSelect: () => useStore.getState().newNoteInGroup(id) },
+    { label: 'View all notes', icon: <List size={I} />, onSelect: () => useUi.getState().setView('group', id) },
+    {
+      label: 'Reopen all',
+      icon: <FolderOpen size={I} />,
+      disabled: !canReopen,
+      onSelect: () => {
+        if (useStore.getState().reopenGroup(id)) useUi.getState().setView(null);
+      },
+    },
     {
       label: folded ? 'Expand' : 'Collapse',
       icon: folded ? <ChevronsUpDown size={I} /> : <ChevronsDownUp size={I} />,
@@ -99,7 +128,7 @@ export function groupMenu(id: string): MenuItem[] {
       disabled: !open.length,
       onSelect: () => useStore.getState().closeMany(open),
     },
-    { label: open.length ? 'Ungroup' : 'Delete group', icon: <FolderMinus size={I} />, onSelect: () => useStore.getState().ungroup(id) },
+    { label: members.length ? 'Ungroup' : 'Delete group', icon: <FolderMinus size={I} />, onSelect: () => useStore.getState().ungroup(id) },
   ];
 }
 

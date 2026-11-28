@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Archive, ArchiveRestore, BookMarked, Clock, GitCompare, History, Layers, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
+  Archive, ArchiveRestore, BookMarked, Clock, Folder, FolderOpen, GitCompare, History, Layers, Inbox, Library, Pencil, Search, Tag, Trash2, Undo2, X, Tags as TagsIcon, ImageIcon,
 } from 'lucide-react';
 import { useStore } from '../state/store';
 import { displayTitle, haystack } from '../lib/notes';
+import { canReopenGroupNote, notesInGroup } from '../lib/arrange';
 import { EMPTY_FILTER, describeFilter, filterNotes, isFilterActive, type NoteFilter } from '../lib/collections';
 import { saveCollection, updateCollection, useCollections } from '../state/collections';
 import { isTauri } from '../lib/platform';
@@ -12,6 +13,7 @@ import type { Note, TabColor } from '../types';
 import { NoteIcon } from './NoteIcon';
 import { TagChip, useAllTags } from './TagInput';
 import { useMenu, type MenuItem } from './ContextMenu';
+import { groupChoices } from './groupMenu';
 import { useUi, type BrowserView } from './uiStore';
 
 const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string }> = {
@@ -23,6 +25,7 @@ const META: Record<BrowserView, { title: string; icon: ReactNode; empty: string 
   trash: { title: 'Trash', icon: <Trash2 size={18} />, empty: 'Trash is empty.' },
   search: { title: 'Search', icon: <Search size={18} />, empty: 'Type to search every note: titles, text and tags.' },
   collection: { title: 'Collection', icon: <Layers size={18} />, empty: 'No notes match this collection right now.' },
+  group: { title: 'Group', icon: <Folder size={18} />, empty: 'This group has no notes.' },
   conflicts: {
     title: 'Conflicts',
     icon: <GitCompare size={18} />,
@@ -181,8 +184,9 @@ function TagsView() {
 
 export function Browser() {
   const view = useUi((s) => s.view)!;
-  const viewTag = useUi((s) => s.viewTag);
+  const viewKey = useUi((s) => s.viewKey);
   const notes = useStore((s) => s.notes);
+  const group = useStore((s) => view === 'group' && viewKey ? s.groups[viewKey] : undefined);
   const openIds = useStore((s) => s.openIds);
   const closedStack = useStore((s) => s.closedStack);
   const showMenu = useMenu((s) => s.show);
@@ -211,8 +215,8 @@ export function Browser() {
     setConfirm(null);
     setHits(null);
     // A Smart Collection opens with its saved filter; other views start clean.
-    const saved = view === 'collection' ? useCollections.getState().list.find((c) => c.id === viewTag)?.filter : undefined;
-    const f: NoteFilter = saved ?? { ...EMPTY_FILTER, tags: view === 'library' && viewTag ? [viewTag] : [] };
+    const saved = view === 'collection' ? useCollections.getState().list.find((c) => c.id === viewKey)?.filter : undefined;
+    const f: NoteFilter = saved ?? { ...EMPTY_FILTER, tags: view === 'library' && viewKey ? [viewKey] : [] };
     setQ(f.text);
     setTagFilter(f.tags);
     setTagMode(f.tagMode);
@@ -222,7 +226,7 @@ export function Browser() {
     setDays(f.days);
     setScope(f.scope);
     requestAnimationFrame(() => searchBox.current?.focus());
-  }, [view, viewTag]);
+  }, [view, viewKey]);
 
   // Full-text search (debounced).
   useEffect(() => {
@@ -242,14 +246,16 @@ export function Browser() {
   }, [q, view, withArchived, withTrash]);
 
   // Back to the first chunk whenever what's listed changes.
-  useEffect(() => setLimit(PAGE), [view, q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope, sort, hits]);
+  useEffect(() => setLimit(PAGE), [view, viewKey, q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope, sort, hits]);
 
   const currentFilter: NoteFilter = useMemo(
     () => ({ text: q, tags: tagFilter, tagMode, kind, imagesOnly, untagged, days, scope }),
     [q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope],
   );
-  const collection = view === 'collection' ? collections.find((c) => c.id === viewTag) : undefined;
+  const collection = view === 'collection' ? collections.find((c) => c.id === viewKey) : undefined;
   const collectionChanged = !!collection && JSON.stringify(collection.filter) !== JSON.stringify(currentFilter);
+  const groupNotes = useMemo(() => group ? notesInGroup(notes, group.id) : [], [group, notes]);
+  const canReopen = groupNotes.some((n) => canReopenGroupNote(n) && !openIds.includes(n.id));
 
   const rows: { n: Note; snippet?: string }[] = useMemo(() => {
     if (view === 'search') return (hits ?? []).filter((h) => notes[h.id]).map((h) => ({ n: notes[h.id], snippet: h.snippet }));
@@ -262,6 +268,9 @@ export function Browser() {
       case 'library':
       case 'collection':
         list = filterNotes(Object.values(notes), currentFilter);
+        break;
+      case 'group':
+        list = groupNotes;
         break;
       case 'recent':
         list = [...closedStack].reverse().map((id) => notes[id]).filter((n) => n && n.status !== 'trashed');
@@ -290,10 +299,11 @@ export function Browser() {
       list = [...list].sort(view === 'trash' ? (a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0) : by[sort]);
     }
     return list.map((n) => ({ n }));
-  }, [view, hits, notes, openIds, closedStack, q, sort, currentFilter]);
+  }, [view, hits, notes, openIds, closedStack, q, sort, currentFilter, groupNotes]);
 
   const s = useStore.getState();
-  const sel = [...selected].filter((id) => notes[id]);
+  const canSelect = view !== 'group';
+  const sel = canSelect ? [...selected].filter((id) => notes[id]) : [];
   // "Select all" means every note the current filter shows, not just the rendered chunk.
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.n.id));
   const toggle = (id: string) =>
@@ -316,10 +326,17 @@ export function Browser() {
     <div className="browser" onKeyDown={(e) => e.key === 'Escape' && useUi.getState().setView(null)}>
       <div className="browser-head">
         <span className="browser-icon">{meta.icon}</span>
-        <h1>{collection?.name ?? meta.title}</h1>
+        <h1>{group?.name ?? collection?.name ?? meta.title}</h1>
         {collection && <span className="browser-sub">{describeFilter(collection.filter)}</span>}
         {view !== 'tags' && view !== 'search' && <span className="side-count">{rows.length}</span>}
         <span className="grow" />
+        {group && (
+          <button className="btn small" disabled={!canReopen} onClick={() => {
+            if (s.reopenGroup(group.id)) useUi.getState().setView(null);
+          }}>
+            <FolderOpen size={14} /> Reopen all
+          </button>
+        )}
         {view === 'trash' && trashIds.length > 0 &&
           (confirm === 'empty' ? (
             <button className="btn danger small" onClick={() => deleteForever(trashIds)}>
@@ -456,8 +473,8 @@ export function Browser() {
             if (limit < rows.length && el.scrollTop + el.clientHeight > el.scrollHeight - 600) setLimit((l) => l + PAGE);
           }}
         >
-          {rows.length === 0 && <div className="browser-empty">{view === 'search' && q.trim() ? 'No notes match.' : meta.empty}</div>}
-          {rows.length > 1 && (
+          {rows.length === 0 && <div className="browser-empty">{(view === 'search' || view === 'group') && q.trim() ? 'No notes match.' : meta.empty}</div>}
+          {canSelect && rows.length > 1 && (
             <label className="select-all">
               <span className="nr-check">
                 <input
@@ -473,31 +490,32 @@ export function Browser() {
             </label>
           )}
           {rows.slice(0, limit).map(({ n, snippet }) => {
-            const checked = selected.has(n.id);
+            const checked = canSelect && selected.has(n.id);
             return (
               <div
                 key={n.id}
                 className={`note-row${checked ? ' checked' : ''}${n.status === 'trashed' ? ' trashed' : ''}`}
                 onClick={(e) => {
-                  if (e.ctrlKey || e.shiftKey || selected.size) return toggle(n.id);
+                  if (canSelect && (e.ctrlKey || e.shiftKey || selected.size)) return toggle(n.id);
                   if (n.status !== 'trashed') openNote(n.id, view === 'search' ? q.trim() : undefined);
-                  else toggle(n.id);
+                  else if (canSelect) toggle(n.id);
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   showMenu(e.clientX, e.clientY, rowMenu(n));
                 }}
               >
-                {/* A wide, full-height target so a near-miss selects instead of opening the note. */}
-                <label className="nr-check" title="Select" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" checked={checked} onChange={() => toggle(n.id)} aria-label="Select" />
-                </label>
+                {canSelect && (
+                  <label className="nr-check" title="Select" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" checked={checked} onChange={() => toggle(n.id)} aria-label="Select" />
+                  </label>
+                )}
                 <NoteIcon note={n} size={16} />
                 <div className="nr-main">
                   <div className="nr-title">
                     {displayTitle(n)}
                     {openIds.includes(n.id) && <span className="nr-badge">open</span>}
-                    {view === 'search' && n.status !== 'scratch' && n.status !== 'library' && <span className="nr-badge">{n.status === 'archived' ? 'archived' : 'in trash'}</span>}
+                    {(view === 'search' || view === 'group') && !canReopenGroupNote(n) && <span className="nr-badge">{n.status === 'archived' ? 'archived' : 'in trash'}</span>}
                   </div>
                   <div className="nr-snippet">{snippet ? <Snippet text={snippet} /> : excerpt(n, q)}</div>
                 </div>
@@ -522,6 +540,22 @@ export function Browser() {
         <div className="bulk-bar">
           <span>{sel.length} selected</span>
           <span className="grow" />
+          {view === 'library' && (
+            <>
+              <button className="btn small" onClick={() => useUi.getState().setBulkTagIds(sel)}>
+                <Tag size={14} /> Apply tags…
+              </button>
+              <button className="btn small" onClick={(e) => {
+                const anchor = e.currentTarget.getBoundingClientRect();
+                showMenu(anchor.left, anchor.top, groupChoices(sel, (name) => {
+                  const count = `${sel.length} ${sel.length === 1 ? 'note' : 'notes'}`;
+                  s.showToast(name ? `Moved ${count} to “${name}”` : `Removed ${count} from groups`);
+                }));
+              }}>
+                <Folder size={14} /> Move to group…
+              </button>
+            </>
+          )}
           {view === 'trash' ? (
             <>
               <button className="btn small" onClick={() => { s.restore(sel); setSelected(new Set()); }}>

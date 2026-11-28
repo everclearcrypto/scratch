@@ -43,12 +43,11 @@ export function PlainPane({ noteId, active, secondary = false }: { noteId: strin
       }),
     });
     view.current = v;
-    const key = secondary ? `${noteId}#split` : noteId;
-    registerFlusher(key, flush);
+    registerFlusher(noteId, flush, secondary);
     if (!secondary) registerFindTarget(noteId, plainFind(v));
     return () => {
       flush();
-      registerFlusher(key, null);
+      registerFlusher(noteId, null, secondary);
       if (!secondary) registerFindTarget(noteId, null);
       v.destroy();
       view.current = null;

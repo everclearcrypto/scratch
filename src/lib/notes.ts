@@ -33,7 +33,11 @@ export function hasImage(doc: JSONContent | null | undefined): boolean {
 
 /** Empty, untouched scratchpads may be discarded on close; anything else is kept. */
 export function isEffectivelyEmpty(n: Note): boolean {
-  return n.plain.trim() === '' && !hasImage(n.rich) && n.title === null && n.tags.length === 0;
+  const blocks = n.format === 'rich' ? n.rich?.content ?? [] : [];
+  const blankDocument = blocks.length === 0 || (
+    blocks.length === 1 && blocks[0].type === 'paragraph' && !blocks[0].content?.length
+  );
+  return n.plain.trim() === '' && blankDocument && n.title === null && n.tags.length === 0;
 }
 
 export function wordCount(text: string): number {

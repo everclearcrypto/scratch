@@ -16,16 +16,25 @@ export const useEditors = create<{
     }),
 }));
 
-// Editors debounce their writes into the store. Before quitting we push any
-// pending edit through immediately.
+// Editors debounce their writes into the store. Closing a note or quitting
+// pushes any pending edit through immediately.
 const flushers = new Map<string, () => void>();
+const flusherKey = (id: string, secondary: boolean) => secondary ? `${id}#split` : id;
 
-export function registerFlusher(id: string, fn: (() => void) | null) {
-  if (fn) flushers.set(id, fn);
-  else flushers.delete(id);
+export function registerFlusher(id: string, fn: (() => void) | null, secondary = false) {
+  const key = flusherKey(id, secondary);
+  if (fn) flushers.set(key, fn);
+  else flushers.delete(key);
 }
 
-export function flushEditors() {
+export function flushEditors(ids?: readonly string[]) {
+  if (ids) {
+    for (const id of ids) {
+      flushers.get(flusherKey(id, false))?.();
+      flushers.get(flusherKey(id, true))?.();
+    }
+    return;
+  }
   for (const fn of flushers.values()) fn();
 }
 

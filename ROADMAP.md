@@ -24,11 +24,17 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Sidebar groups and dividers (0.11.0).** Named, coloured, foldable groups of open notes in the sidebar and tab bar, with drag and drop; labelled dividers. Membership and group names sync; placement is per PC.
 
+- **Reopen groups.** Browse all notes in a group and reopen its closed scratchpads and saved notes together. Closing tabs flushes pending editor changes first.
+
+- **Bulk organization and Focus mode (0.12.0).** Apply tags and move notes into groups from the Library. Toggle Focus mode to write in one pane and restore your workspace afterward.
+
 - **Web clipper (0.9.0).** Browser extension for Chromium browsers and Firefox over native messaging; selection, image, link and page clips become background tabs; clips queue safely when Scratch is closed and start it in the tray.
 
 ## Next
 
-- **Clipper, later:** simplified-article and screenshot modes, choosing tags or a destination in the popup, a recipe mode (ingredients and steps), Firefox signing so it stays installed.
+- Internal note links and a Linked from panel.
+- Capture destinations, attachment filename search, and an optional on-demand OCR add-on.
+- **Clipper, later:** simplified-article and screenshot modes, choosing tags in the popup, a recipe mode (ingredients and steps), Firefox signing so it stays installed.
 - **Mobile companion** (reads/writes the same Google Drive sync files).
 - Proper "copy image" action in the image menu.
 

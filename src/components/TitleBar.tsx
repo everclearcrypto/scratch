@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PanelLeft, Pin, Search, Settings } from 'lucide-react';
+import { Focus, PanelLeft, Pin, Search, Settings } from 'lucide-react';
 import { UpdatePill } from './UpdateDialog';
 import { useStore } from '../state/store';
 import { isTauri, nativeWindow } from '../lib/platform';
@@ -44,6 +44,8 @@ export function TitleBar() {
   const sidebarOpen = useSettings((s) => s.showSidebar);
   const setSettingsValue = useSettings((s) => s.set);
   const openSettings = useUi((s) => s.setSettings);
+  const focusMode = useUi((s) => s.focusMode);
+  const toggleFocusMode = useUi((s) => s.toggleFocusMode);
   const alwaysOnTop = useStore((s) => s.alwaysOnTop);
   const { setAlwaysOnTop, setSwitcher } = useStore.getState();
 
@@ -53,13 +55,13 @@ export function TitleBar() {
         <Logo size={20} />
         <span className="brand-name" data-tauri-drag-region>Scratch</span>
       </div>
-      <button
+      {!focusMode && <button
         className={`icon-btn${sidebarOpen ? '' : ' dim'}`}
         title="Toggle sidebar (Ctrl+\)"
         onClick={() => setSettingsValue({ showSidebar: !sidebarOpen })}
       >
         <PanelLeft size={16} />
-      </button>
+      </button>}
       <div className="title-spacer" data-tauri-drag-region />
       <button className="search-pill" onClick={() => setSwitcher(true)}>
         <Search size={14} />
@@ -68,6 +70,14 @@ export function TitleBar() {
       </button>
       <div className="title-spacer" data-tauri-drag-region />
       <UpdatePill />
+      <button
+        className={`icon-btn${focusMode ? ' on' : ''}`}
+        title={focusMode ? 'Exit Focus mode (Ctrl+Alt+Enter)' : 'Enter Focus mode (Ctrl+Alt+Enter)'}
+        aria-pressed={focusMode}
+        onClick={toggleFocusMode}
+      >
+        <Focus size={16} />
+      </button>
       <button
         className={`icon-btn pin-top${alwaysOnTop ? ' on' : ''}`}
         title={alwaysOnTop ? 'Always on top: on' : 'Keep window on top'}

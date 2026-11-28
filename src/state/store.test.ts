@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { registerFlusher } from '../editor/editorRegistry';
 import { useStore } from './store';
 
 const s = () => useStore.getState();
@@ -8,6 +9,23 @@ beforeEach(() => {
 });
 
 describe('note lifecycle', () => {
+  it('adds bulk tags to open and closed notes without replacing existing tags', () => {
+    const open = s().newNote('plain');
+    const closed = s().newNote('plain');
+    const trashed = s().newNote('plain');
+    s().setTags(open, ['Work']);
+    s().setTags(closed, ['Reference']);
+    s().close(closed);
+    s().trash([trashed]);
+
+    expect(s().addTags([open, closed, trashed, 'missing', open], [' work ', 'Projects', 'projects'])).toBe(2);
+    expect(s().notes[open].tags).toEqual(['Work', 'Projects']);
+    expect(s().notes[closed].tags).toEqual(['Reference', 'work', 'Projects']);
+    expect(s().notes[trashed].tags).toEqual([]);
+    expect(s().openIds).toEqual([open]);
+    expect(s().addTags([open, closed], ['WORK', 'PROJECTS'])).toBe(0);
+  });
+
   it('discards an untouched empty scratchpad on close', () => {
     const id = s().newNote('plain');
     s().close(id);
@@ -24,6 +42,35 @@ describe('note lifecycle', () => {
     s().reopenClosed();
     expect(s().openIds).toContain(id);
     expect(s().activeId).toBe(id);
+  });
+
+  it('flushes pending edits in the main and split editors before closing a set of tabs', () => {
+    const a = s().newNote('plain');
+    const b = s().newNote('plain');
+    const unrelated = s().newNote('plain');
+    registerFlusher(a, () => s().updatePlain(a, 'Main editor draft'));
+    registerFlusher(b, () => s().updatePlain(b, 'Split editor draft'), true);
+    registerFlusher(unrelated, () => s().updatePlain(unrelated, 'Still pending'));
+    try {
+      s().closeMany([a, b]);
+      expect(s().notes[a]?.plain).toBe('Main editor draft');
+      expect(s().notes[b]?.plain).toBe('Split editor draft');
+      expect(s().notes[unrelated]?.plain).toBe('');
+      expect(s().closedStack).toEqual([a, b]);
+      expect(s().openIds).toEqual([unrelated]);
+    } finally {
+      registerFlusher(a, null);
+      registerFlusher(b, null, true);
+      registerFlusher(unrelated, null);
+    }
+  });
+
+  it('keeps a rich note containing a file attachment without text', () => {
+    const id = s().newNote('rich');
+    const doc = { type: 'doc', content: [{ type: 'fileAttachment', attrs: { name: 'report.pdf' } }] };
+    s().updateRich(id, doc, '');
+    s().close(id);
+    expect(s().notes[id]?.rich).toEqual(doc);
   });
 
   it('keeps a renamed note even if it has no text', () => {
@@ -165,6 +212,19 @@ describe('groups', () => {
     expect(s().notes[a].groupId).toBeNull();
   });
 
+  it('groups multiple notes without reopening closed members', () => {
+    const [a, b, c] = open('a', 'b', 'c');
+    s().close(b);
+    const group = s().createGroup('Projects', [b, a]);
+    expect(s().openIds).toEqual([a, c]);
+    expect(s().notes[b].groupId).toBe(group);
+    const next = s().createGroup('Later', []);
+    s().moveToGroup([a, b], next);
+    expect(s().openIds).toEqual([c, a]);
+    expect([s().notes[a].groupId, s().notes[b].groupId]).toEqual([next, next]);
+    expect(s().closedStack).toContain(b);
+  });
+
   it('ungroup leaves every note (open or closed) loose and in place', () => {
     const [a, b, c] = open('a', 'b', 'c');
     const g = s().createGroup('G', [b, c]);
@@ -183,6 +243,38 @@ describe('groups', () => {
     expect(s().collapsed).toContain(g);
     s().activate(a);
     expect(s().collapsed).not.toContain(g);
+  });
+
+  it('reopens a group from restored workspace data and skips archived and trashed members', () => {
+    const [a, b, c, archived, trashed, other] = open('a', 'b', 'c', 'archived', 'trashed', 'other');
+    const group = s().createGroup('Projects', [a, b, c, archived, trashed]);
+    s().archive([archived]);
+    s().trash([trashed]);
+    s().closeMany([c, b, a]);
+    s().toggleCollapsed(group, true);
+    const { notes, layout, closedStack, collapsed, groups } = s();
+    s().load(Object.values(notes), { openIds: [other], activeId: other, layout, closedStack, collapsed });
+    s().setGroups(Object.values(groups));
+
+    expect(s().reopenGroup(group)).toBe(true);
+    expect(s().openIds).toEqual([c, b, a, other]);
+    expect(s().layout).toEqual([`g:${group}`, other]);
+    expect(s().collapsed).not.toContain(group);
+    expect(s().closedStack).toEqual([archived]);
+    expect(s().notes[archived].status).toBe('archived');
+    expect(s().notes[trashed].status).toBe('trashed');
+    expect(s().reopenGroup(group)).toBe(false);
+  });
+
+  it('keeps open group members in place and in focus when reopening more', () => {
+    const [a, b, c, other] = open('a', 'b', 'c', 'other');
+    const group = s().createGroup('Projects', [a, b, c]);
+    s().close(b);
+    s().activate(c);
+    expect(s().reopenGroup(group)).toBe(true);
+    expect(s().openIds).toEqual([a, c, b, other]);
+    expect(s().activeId).toBe(c);
+    expect(s().closedStack).toEqual([]);
   });
 
   it('dividers go after the item (after the group for a grouped note)', () => {

@@ -14,8 +14,9 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
 - Tags on any note from the toolbar's tag button, with suggestions as you type (nest them like `FFXIV/Dyes`); Library, saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
-- Name, colour, fold, and move groups in the sidebar and tab bar. Groups stay visible when empty, and group membership syncs with the notes. Add labelled dividers to organise your workspace.
+- Name, colour, fold, and move groups in the sidebar and tab bar. Right-click a group to browse all its notes or reopen its closed tabs together. Group membership syncs with the notes. Add labelled dividers to organise your workspace.
 - Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
+- Select notes in the Library to apply tags or move them to a group in one action. Focus mode gives the active note the full editor area and restores your layout on exit.
 - Web clipper for Brave, Chrome, Edge and Firefox: right-click → **Send to Scratch** on text, images and links; each clip opens as a tab named after the page (setup: Settings → System → Web clipper, details in [browser-extension/README.md](browser-extension/README.md)).
 - Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
@@ -76,5 +77,6 @@ Settings → Data → *Show in Explorer* opens this folder. See [ARCHITECTURE.md
 | F2 | Rename |
 | Ctrl+\ | Show / hide sidebar |
 | Ctrl+, | Settings |
+| Ctrl+Alt+Enter | Enter / exit Focus mode |
 
 Development: see [DEVELOPMENT.md](DEVELOPMENT.md). Plans: [ROADMAP.md](ROADMAP.md).
