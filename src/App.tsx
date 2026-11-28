@@ -13,6 +13,7 @@ import { ImportDialog } from './components/ImportDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { BulkTagDialog } from './components/BulkTagDialog';
 import { Backlinks } from './components/Backlinks';
+import { OcrDialog } from './components/Ocr';
 import { VersionHistory } from './components/VersionHistory';
 import { useUi } from './components/uiStore';
 import { ConfirmDialog, Lightbox, PromptDialog } from './components/Overlays';
@@ -31,7 +32,7 @@ function useGlobalShortcuts() {
       const settings = useSettings.getState();
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
-      const dialogOpen = ui.saveDialogId || ui.bulkTagIds || ui.noteLinkSourceId || ui.appendSourceId || ui.backlinksId || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.prompt || ui.lightbox;
+      const dialogOpen = ui.saveDialogId || ui.bulkTagIds || ui.noteLinkSourceId || ui.appendRequests.length || ui.backlinksId || ui.ocrImage || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.prompt || ui.lightbox;
       const browsing = ui.view && !ui.focusMode;
       if (e.key === 'Escape' && ui.view === 'groups' &&
         e.target instanceof Element && e.target.closest('.group-drag-handle[aria-pressed="true"]')) return;
@@ -132,6 +133,7 @@ export default function App() {
       <SaveDialog />
       <BulkTagDialog />
       <Backlinks />
+      <OcrDialog />
       <VersionHistory />
       <ConfirmDialog />
       <PromptDialog />

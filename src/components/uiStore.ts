@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { EMPTY_FILTER, type NoteFilter } from '../lib/collections';
+import type { OcrImage } from '../lib/ocr';
 import { useCollections } from '../state/collections';
 
 export type BrowserView = 'inbox' | 'library' | 'recent' | 'tags' | 'archive' | 'trash' | 'search' | 'conflicts' | 'collection' | 'group' | 'groups';
@@ -47,8 +48,9 @@ export const useUi = create<{
   bulkTagIds: string[] | null;
   bulkTagMode: 'add' | 'remove';
   noteLinkSourceId: string | null;
-  appendSourceId: string | null;
+  appendRequests: string[];
   backlinksId: string | null;
+  ocrImage: OcrImage | null;
   /** Note whose Save to Library / tags dialog is open. */
   saveDialogId: string | null;
   /** Note whose tags are being edited in place (tag bar under the toolbar). */
@@ -75,8 +77,10 @@ export const useUi = create<{
   toggleFocusMode: () => void;
   setBulkTagIds: (ids: string[] | null, mode?: 'add' | 'remove') => void;
   setNoteLinkSource: (id: string | null) => void;
-  setAppendSource: (id: string | null) => void;
+  queueAppendRequest: (id: string) => void;
+  finishAppendRequest: (id: string) => void;
   setBacklinks: (id: string | null) => void;
+  setOcrImage: (source: OcrImage | null) => void;
   setSaveDialog: (id: string | null) => void;
   setTagEdit: (id: string | null) => void;
   setChangelog: (open: boolean) => void;
@@ -99,8 +103,9 @@ export const useUi = create<{
   bulkTagIds: null,
   bulkTagMode: 'add',
   noteLinkSourceId: null,
-  appendSourceId: null,
+  appendRequests: [],
   backlinksId: null,
+  ocrImage: null,
   saveDialogId: null,
   tagEditId: null,
   changelogOpen: false,
@@ -128,8 +133,10 @@ export const useUi = create<{
   toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
   setBulkTagIds: (ids, mode = 'add') => set({ bulkTagIds: ids, bulkTagMode: mode }),
   setNoteLinkSource: (id) => set({ noteLinkSourceId: id }),
-  setAppendSource: (id) => set({ appendSourceId: id }),
+  queueAppendRequest: (id) => set((s) => s.appendRequests.includes(id) ? s : { appendRequests: [...s.appendRequests, id] }),
+  finishAppendRequest: (id) => set((s) => ({ appendRequests: s.appendRequests.filter((request) => request !== id) })),
   setBacklinks: (id) => set({ backlinksId: id }),
+  setOcrImage: (source) => set({ ocrImage: source }),
   setSaveDialog: (id) => set({ saveDialogId: id }),
   setTagEdit: (id) => set({ tagEditId: id }),
   setChangelog: (open) => set({ changelogOpen: open }),

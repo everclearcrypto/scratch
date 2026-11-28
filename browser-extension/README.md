@@ -19,6 +19,8 @@ Scratch ships the extension. Settings → System → **Web clipper** shows the f
 
 Scratch 0.9 or newer must have been started once on the PC: that's when it tells the browsers where to find it.
 
+After updating Scratch, reload the clipper from your browser's extensions page or restart the browser to pick up the updated extension files.
+
 ## How it connects
 
 Native messaging: the browser starts `scratch.exe` (registered per user under `HKCU\Software\<browser>\NativeMessagingHosts\app.scratchpad.clipper`) and exchanges JSON over stdin/stdout. Only this extension's id (`jkknammnfeofbbendodfpmaphgckhnde`, fixed by the public key in `key.json`; `clipper@scratch.app` in Firefox) is allowed. No server, no network. See ARCHITECTURE.md → Web clipper.

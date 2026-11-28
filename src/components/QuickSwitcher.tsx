@@ -12,7 +12,8 @@ import { activeLibraryName } from '../state/libraries';
 export function QuickSwitcher() {
   const open = useStore((s) => s.switcherOpen);
   const linkSource = useUi((s) => s.noteLinkSourceId);
-  const appendSource = useUi((s) => s.appendSourceId);
+  const nextAppend = useUi((s) => s.appendRequests[0]);
+  const appendSource = open || linkSource ? null : nextAppend;
   const source = appendSource ?? linkSource;
   const notes = useStore((s) => s.notes);
   const openIds = useStore((s) => s.openIds);
@@ -58,7 +59,7 @@ export function QuickSwitcher() {
   if (!open && !source) return null;
   const close = () => {
     if (appending.current) return;
-    if (appendSource) useUi.getState().setAppendSource(null);
+    if (appendSource) useUi.getState().finishAppendRequest(appendSource);
     else if (linkSource) useUi.getState().setNoteLinkSource(null);
     else setSwitcher(false);
   };
@@ -68,7 +69,7 @@ export function QuickSwitcher() {
       appending.current = true;
       setAppendError('');
       void appendCapture(appendSource, id).then(
-        () => useUi.getState().setAppendSource(null),
+        () => useUi.getState().finishAppendRequest(appendSource),
         (error) => setAppendError(error instanceof Error ? error.message : String(error)),
       ).finally(() => { appending.current = false; });
       return;
@@ -106,6 +107,9 @@ export function QuickSwitcher() {
             }}
           />
         </div>
+        {appendSource && notes[appendSource] && (
+          <div className="append-source">Append “{displayTitle(notes[appendSource])}” to:</div>
+        )}
         {appendError && <p className="switcher-empty" role="alert">{appendError}</p>}
         <div className="switcher-list">
           {results.map((r, i) => (

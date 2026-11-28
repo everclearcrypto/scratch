@@ -34,9 +34,10 @@ Spec: [scratch_spec.md](scratch_spec.md).
 
 - **Web clipper (0.9.0).** Browser extension for Chromium browsers and Firefox over native messaging; selection, image, link and page clips become background tabs; clips queue safely when Scratch is closed and start it in the tray.
 
+- **Optional OCR (0.14.0).** Install the engine and a language from Scratch, then extract text from saved images offline on demand.
+
 ## Next
 
-- Optional on-demand OCR add-on for images.
 - **Clipper, later:** simplified-article and screenshot modes, choosing tags in the popup, a recipe mode (ingredients and steps), Firefox signing so it stays installed.
 - **Mobile companion** (reads/writes the same Google Drive sync files).
 - Proper "copy image" action in the image menu.

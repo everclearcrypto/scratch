@@ -79,7 +79,7 @@ export function ClipperSection() {
               </li>
             </ol>
             <FolderRow path={info.firefoxDir} which="firefox" />
-            <p className="setting-hint">Scratch updates refresh the extension's files; the browser picks them up the next time it starts.</p>
+            <p className="setting-hint">After updating Scratch, reload Scratch Web Clipper on your browser’s extensions page or restart the browser.</p>
           </div>
         </>
       )}

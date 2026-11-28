@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 — 2026-11-28
+
+- Install optional **Text recognition (OCR)** in Settings → System. Right-click a saved image and choose **Extract text…** to scan it locally and copy the results. English, French, German, Japanese, and Spanish are available as separate downloads.
+- Web Clipper append requests wait for the note finder and other destination pickers to close. The picker shows which clip is being appended. If the browser is running an older clipper background process, the popup asks you to reload it.
+
 ## 0.13.1 — 2026-11-28
 
 - Drag group rows to reorder them on the **Groups** page. The sidebar and tab bar use the same group order.

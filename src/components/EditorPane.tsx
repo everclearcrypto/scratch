@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { ClipboardCopy, ImageDown, Maximize2, Trash2 } from 'lucide-react';
+import { ClipboardCopy, ImageDown, Maximize2, ScanText, Trash2 } from 'lucide-react';
 import { useStore } from '../state/store';
+import { useLibraries } from '../state/libraries';
 import { useSettings } from '../state/settings';
 import { registerFindTarget, registerFlusher, useEditors } from '../editor/editorRegistry';
 import { richExtensions } from '../editor/extensions';
@@ -160,6 +161,11 @@ export function EditorPane({ noteId, active, secondary = false }: { noteId: stri
                 disabled: !file,
                 onSelect: () => file && void saveAttachmentAs(file, `${title} image.${file.split('.').pop()}`),
               },
+              ...(file && isTauri ? [{
+                label: 'Extract text…',
+                icon: <ScanText size={15} />,
+                onSelect: () => useUi.getState().setOcrImage({ file, libraryId: useLibraries.getState().active }),
+              }] : []),
               { kind: 'sep' },
               {
                 label: 'Remove image',

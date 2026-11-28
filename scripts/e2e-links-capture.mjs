@@ -33,10 +33,11 @@ const create = async (title) => {
   await editor.fill(title);
   await tab(title).waitFor();
 };
-const chooseDestination = async () => {
+const chooseDestination = async (nextClip) => {
   await main.getByPlaceholder(/Append to a note in/).fill('Nightly destination');
   await main.keyboard.press('Enter');
-  await main.getByPlaceholder(/Append to a note in/).waitFor({ state: 'detached' });
+  if (nextClip) await main.locator('.append-source').filter({ hasText: nextClip }).waitFor();
+  else await main.getByPlaceholder(/Append to a note in/).waitFor({ state: 'detached' });
 };
 const destination = async () => (await invoke('load_index')).find((n) => n.plainText.startsWith('Nightly destination'));
 
@@ -121,16 +122,25 @@ try {
 
     const queue = join(data, 'clips');
     await mkdir(queue, { recursive: true });
-    const clip = join(queue, `${Date.now()}-012345abcdef.json`);
-    await writeFile(clip + '.partial', JSON.stringify({
-      kind: 'selection', url: 'https://example.com/', title: 'Test web clip',
-      text: 'A queued web clip', append: true,
-    }));
-    await rename(clip + '.partial', clip);
+    await main.keyboard.press('Control+p');
+    await main.getByPlaceholder('Jump to a note…').waitFor();
+    const now = Date.now();
+    for (const [i, title, text] of [[0, 'Test web clip', 'A queued web clip'], [1, 'Second web clip', 'Another queued web clip']]) {
+      const clip = join(queue, `${now + i}-012345abcdef.json`);
+      await writeFile(clip + '.partial', JSON.stringify({
+        kind: 'selection', url: 'https://example.com/', title, text, append: true,
+      }));
+      await rename(clip + '.partial', clip);
+    }
+    await tab('Second web clip').waitFor();
+    assert.equal(await main.getByPlaceholder(/Append to a note in/).count(), 0);
+    await main.keyboard.press('Escape');
+    await main.locator('.append-source').filter({ hasText: 'Test web clip' }).waitFor();
+    await chooseDestination('Second web clip');
     await chooseDestination();
     const saved = await destination();
-    for (const text of ['Quick Capture text', 'A queued web clip']) assert.ok(saved.plainText.includes(text), `Missing ${text}`);
-    console.log('Quick Capture and queued web clip appended without duplicating a retry.');
+    for (const text of ['Quick Capture text', 'A queued web clip', 'Another queued web clip']) assert.ok(saved.plainText.includes(text), `Missing ${text}`);
+    console.log('Quick Capture appended once. Two web clips waited for the note finder to close and showed their pickers in order.');
   }
   await invoke('plugin:event|emit', { event: 'app-quit', payload: null }).catch(() => {});
 } finally {

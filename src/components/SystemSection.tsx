@@ -6,6 +6,7 @@ import { isTauri } from '../lib/platform';
 import { formatDate, formatTime, type DateFormat, type TimeFormat } from '../lib/time';
 import { registerCaptureShortcut } from '../persist/system';
 import { ClipperSection } from './ClipperSection';
+import { OcrSettings } from './Ocr';
 import { useUi } from './uiStore';
 
 async function autostart() {
@@ -169,6 +170,8 @@ export function SystemSection() {
       </div>
 
       <ClipperSection />
+
+      <OcrSettings />
 
       <UpdatesSection />
     </>

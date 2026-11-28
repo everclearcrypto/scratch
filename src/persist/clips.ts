@@ -1,5 +1,5 @@
 // Web clips arrive in <data>/clips/ (written by scratch.exe when a browser
-// extension calls it). Each becomes a new tab, without taking focus. The queue
+// extension calls it). Each is saved before showing any requested destination picker. The queue
 // file is removed only after the note has been saved; the note id comes from the
 // file name, so a crash in between can't create a duplicate.
 import { isTauri } from '../lib/platform';
@@ -100,8 +100,8 @@ async function importWaiting() {
     await flushRequired();
     await invoke('ack_clips', { ids: done });
     if (append.length) {
-      await invoke('show_main_window');
       for (const id of append) requestCaptureDestination(id);
+      await invoke('show_main_window');
     }
   } catch (error) {
     // Leave queue entries in place when a clip has yet to be saved.

@@ -13,15 +13,7 @@ export function requestCaptureDestination(id: string) {
     s.showToast('Appending captures works in the desktop app');
     return;
   }
-  const ui = useUi.getState();
-  if (ui.appendSourceId || ui.noteLinkSourceId || s.switcherOpen) {
-    s.showToast('Capture saved. Choose a destination when ready.', undefined, {
-      label: 'Append to a note',
-      run: () => requestCaptureDestination(id),
-    });
-    return;
-  }
-  ui.setAppendSource(id);
+  useUi.getState().queueAppendRequest(id);
 }
 
 export async function appendCapture(sourceId: string, destinationId: string) {

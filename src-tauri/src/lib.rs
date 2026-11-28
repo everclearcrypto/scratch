@@ -9,6 +9,7 @@ mod files;
 mod fsutil;
 mod hlc;
 mod libraries;
+mod ocr;
 mod sync;
 mod system;
 
@@ -298,6 +299,11 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ocr::ocr_languages,
+            ocr::install_ocr,
+            ocr::remove_ocr,
+            ocr::read_ocr_asset,
+            ocr::read_ocr_image,
             load_index,
             load_contents,
             save_notes,

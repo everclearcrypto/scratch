@@ -57,6 +57,7 @@ export interface Settings {
   autoCheckUpdates: boolean;
   captureEnabled: boolean;
   captureShortcut: string;
+  ocrLanguage: string;
   dateFormat: DateFormat;
   timeFormat: TimeFormat;
   /** Per-mode colour overrides on top of the theme (Settings → Appearance → Custom colours). */
@@ -101,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoCheckUpdates: true,
   captureEnabled: true,
   captureShortcut: 'Ctrl+Shift+Space',
+  ocrLanguage: 'eng',
   dateFormat: 'long',
   timeFormat: '12',
   customColors: {},

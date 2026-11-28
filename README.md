@@ -18,7 +18,8 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
 - Select notes in the Library to apply or remove tags or move them to a group in one action. Back and Forward beside **Jump to a note** revisit notes, views and their filters. Focus mode gives the active note the full editor area and restores your layout on exit.
 - Link to other notes in the same library and use **Linked from** to see which notes point back. Search also finds attachment filenames.
-- Web clipper for Brave, Chrome, Edge and Firefox: right-click → **Send to Scratch** on text, images and links; each clip opens as a tab named after the page (setup: Settings → System → Web clipper, details in [browser-extension/README.md](browser-extension/README.md)).
+- Web clipper for Brave, Chrome, Edge and Firefox: right-click → **Send to Scratch** on text, images and links. The popup can send to a new tab or let you choose an existing note. Set it up under Settings → System → Web clipper. [Web Clipper instructions](browser-extension/README.md)
+- Optional offline OCR for saved images. Install a language under Settings → System → **Text recognition (OCR)**, then right-click an image and choose **Extract text…**. Scratch can install the language from that menu too. An English installation downloads about 8 MB. Other languages share the same engine. [Tesseract.js](https://github.com/naptha/tesseract.js) · [Tesseract fast language models](https://github.com/tesseract-ocr/tessdata_fast)
 - Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).
 - Version history: automatic snapshots, named versions, compare, restore as a new note or over the current one.
 - Backups (automatic, verified), restore, and export of everything as plain files.

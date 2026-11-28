@@ -3,12 +3,13 @@
 // Scratch (started hidden by the clip, throwaway data) gets them.
 // Needs: the native-messaging host registered for Edge (scripts/e2e-clipper-browser.ps1 does it),
 // SCRATCH_DATA_DIR and WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS set.
-//   node scripts/e2e-clipper-browser.mjs <extensionDir> <profileDir>
+// For popup protocol checks without a host registration, pass append or stale.
+//   node scripts/e2e-clipper-browser.mjs <extensionDir> <profileDir> [append|stale]
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { mkdirSync } from 'node:fs';
 
-const [extDir, profile] = process.argv.slice(2);
+const [extDir, profile, popupMode] = process.argv.slice(2);
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const ID = 'jkknammnfeofbbendodfpmaphgckhnde';
 let failed = 0;
@@ -77,13 +78,53 @@ try {
   }
   check(!!worker, 'extension background is running');
   const { sessionId: bg } = await cdp('Target.attachToTarget', { targetId: worker.targetId, flatten: true });
-  const ping = await evaluate(bg, `ping().then((r) => r, (e) => ({ error: String(e.message) }))`);
-  check(ping?.ok === true, `extension reaches Scratch (${JSON.stringify(ping)})`);
-  const tab = `(await chrome.tabs.query({ url: 'http://127.0.0.1:8766/*' }))[0]`;
-  const img = await evaluate(bg, `(async () => clip('image', ${tab}, { srcUrl: 'http://127.0.0.1:8766/dish.png', pageUrl: 'http://127.0.0.1:8766/page.html' }))()`);
-  check(img?.ok === true, `image clip sent (${JSON.stringify(img)})`);
-  const sel = await evaluate(bg, `(async () => clip('selection', ${tab}))()`);
-  check(sel?.ok === true, `selection clip sent (${JSON.stringify(sel)})`);
+  if (popupMode) {
+    await evaluate(bg, `(async () => {
+      globalThis.sentClips = [];
+      send = async (message) => {
+        if (message.type === 'clip') globalThis.sentClips.push(message.clip);
+        return { ok: true, version: '0.13.1' };
+      };
+    })()`);
+    const { targetId: popupId } = await cdp('Target.createTarget', { url: `chrome-extension://${ID}/popup.html` });
+    const { sessionId: popup } = await cdp('Target.attachToTarget', { targetId: popupId, flatten: true });
+    for (let i = 0; i < 40; i++) {
+      const ready = await evaluate(popup, 'location.pathname === "/popup.html" && !!globalThis.chrome?.tabs?.query').catch(() => false);
+      if (ready) break;
+      if (i === 39) throw new Error('Extension popup did not load');
+      await sleep(100);
+    }
+    await evaluate(popup, `(async () => {
+      if (document.readyState === 'loading') await new Promise((resolve) => addEventListener('DOMContentLoaded', resolve, { once: true }));
+      // Open the popup as a tab in headless Edge. Point its active-tab query back to the fixture page.
+      const queryTabs = chrome.tabs.query.bind(chrome.tabs);
+      chrome.tabs.query = () => queryTabs({ url: 'http://127.0.0.1:8766/*' });
+      window.close = () => {};
+      document.getElementById('append-to-note').click();
+      document.getElementById('send-page').click();
+    })()`);
+    const feedback = await evaluate(popup, `(async () => {
+      const result = document.getElementById('result');
+      for (let i = 0; result.hidden && i < 40; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+      return result.textContent;
+    })()`);
+    const clips = await evaluate(bg, 'globalThis.sentClips');
+    if (popupMode === 'stale') {
+      check(feedback.includes('Reload Scratch Web Clipper'), 'stale background gets a reload instruction');
+      check(clips.length === 0, 'stale background sends no regular clip when append was requested');
+    } else {
+      check(feedback.includes('Choose the destination note in Scratch'), 'popup directs the user to the destination picker');
+      check(clips.length === 1 && clips[0].append === true && clips[0].title === 'Lemon chicken | Test Kitchen', 'append reaches the browser transport with the selected page');
+    }
+  } else {
+    const ping = await evaluate(bg, `ping().then((r) => r, (e) => ({ error: String(e.message) }))`);
+    check(ping?.ok === true, `extension reaches Scratch (${JSON.stringify(ping)})`);
+    const tab = `(await chrome.tabs.query({ url: 'http://127.0.0.1:8766/*' }))[0]`;
+    const img = await evaluate(bg, `(async () => clip('image', ${tab}, { srcUrl: 'http://127.0.0.1:8766/dish.png', pageUrl: 'http://127.0.0.1:8766/page.html' }))()`);
+    check(img?.ok === true, `image clip sent (${JSON.stringify(img)})`);
+    const sel = await evaluate(bg, `(async () => clip('selection', ${tab}))()`);
+    check(sel?.ok === true, `selection clip sent (${JSON.stringify(sel)})`);
+  }
 } catch (e) {
   check(false, String(e.message || e));
 } finally {
