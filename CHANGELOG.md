@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.11.1 — 2026-11-27
+
+- Empty groups appear in the sidebar and tab bar as soon as you create them. Drag a group title to move it, or right-click an empty group and choose **Delete group**.
+- The tab bar now shows each group title above its tabs, inside a rounded outline. The active tab keeps its own underline.
+- The new-group dialog uses *Projects* as its example name.
+
 ## 0.11.0 — 2026-11-27
 
 Groups and dividers for your open notes. Database schema 6 (adds groups; the previous file is kept as `notes.pre-v6.bak`).
 
-- **Groups**: right-click a note → **Add to group → New group…** and name it (say *Energize*). Its notes sit together in the sidebar under a small title, inside an outline in the group's colour. Each new group gets its own colour; right-click the title to pick another.
+- **Groups**: right-click a note → **Add to group → New group…** and name it (say *Projects*). Its notes sit together in the sidebar under a small title, inside an outline in the group's colour. Each new group gets its own colour; right-click the title to pick another.
 - **Drag** notes into a group, out of it, or between groups. Drag a group's title to move the whole group with its notes. Drop a note in the empty space at the bottom of the list to make it loose again at the end.
 - **Click a group's title to fold it** down to one line with a count. Opening a note that's folded away unfolds its group.
 - **Right-click a group's title** to rename it, change its colour, add a new note to it, fold it, close all its notes, or **Ungroup**. Ungroup only removes the group; its notes stay where they are.

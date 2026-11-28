@@ -14,7 +14,7 @@ Built with Tauri 2 (Rust) + React + TipTap. Windows is the supported platform; t
 - Paste screenshots straight in (Win+Shift+S, then Ctrl+V). Images are resizable.
 - Autosave (about half a second after you stop typing), session restore, Recently-closed (Ctrl+Shift+T).
 - Tags on any note from the toolbar's tag button, with suggestions as you type (nest them like `FFXIV/Dyes`); Library, saved smart collections, Inbox for closed scratchpads, Archive, Trash with undo, and fast full-text search.
-- Groups and dividers for open notes: name a group (*Energize*, *Final Fantasy XIV*), give it a colour, fold it, drag notes in and out, and see it in the tab bar too. Groups sync with the notes.
+- Name, colour, fold, and move groups in the sidebar and tab bar. Groups stay visible when empty, and group membership syncs with the notes. Add labelled dividers to organise your workspace.
 - Command palette (Ctrl+Shift+P), templates with `{{date}}` placeholders, split view for two notes side by side.
 - Web clipper for Brave, Chrome, Edge and Firefox: right-click → **Send to Scratch** on text, images and links; each clip opens as a tab named after the page (setup: Settings → System → Web clipper, details in [browser-extension/README.md](browser-extension/README.md)).
 - Sync between PCs through Google Drive or any synced folder; separate libraries (e.g. Personal and Work).

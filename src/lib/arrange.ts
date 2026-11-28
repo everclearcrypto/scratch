@@ -90,6 +90,11 @@ export function arrange(s: ArrangeInput): { openIds: string[]; layout: string[] 
     }
     placed.add(key);
   });
+  // Groups without open notes still need a position on this PC.
+  for (const id of Object.keys(s.groups)) {
+    const key = groupKey(id);
+    if (!placed.has(key)) layout.push(key);
+  }
 
   const members = membersByGroup({ openIds: rest, notes: s.notes, groups: s.groups });
   const openIds = [...pinned, ...layout.flatMap((k) => (isGroupKey(k) ? (members.get(keyId(k)) ?? []) : isDividerKey(k) ? [] : [k]))];
@@ -112,12 +117,24 @@ export interface DropResult {
   regroup: { id: string; groupId: string | null } | null;
 }
 
+/** The destination group for a dragged note, if any. */
+export function dropGroup(s: ArrangeInput & { collapsed: string[] }, flat: string[], dragged: string, over: string): string | null {
+  const note = s.notes[dragged];
+  if (!note || note.pinned) return null;
+  if (!isGroupKey(over)) return groupOf(s.notes[over], s.groups);
+  const id = keyId(over);
+  if (!s.groups[id]) return null;
+  const hasOpenNotes = s.openIds.some((key) => groupOf(s.notes[key], s.groups) === id);
+  if (!hasOpenNotes || (flat.indexOf(dragged) < flat.indexOf(over) && !s.collapsed.includes(id))) return id;
+  return null;
+}
+
 /**
  * A drag in the sidebar or tab bar. `flat` is what was on screen, in order:
  * the sidebar passes pinned notes, group headers ("g:…"), member notes,
- * loose notes and dividers ("d:…"); the tab bar passes just its tabs.
- * Dropping onto a group's note joins that group; dropping just below a
- * group's header (moving down) joins it at the top; anything else is loose.
+ * loose notes and dividers ("d:…"); the tab bar omits dividers.
+ * Dropping onto a note in a group, an empty group, or just below an
+ * expanded group's header joins that group.
  */
 export function applyDrop(s: ArrangeInput & { collapsed: string[] }, flat: string[], dragged: string, over: string): DropResult | null {
   const from = flat.indexOf(dragged);
@@ -126,11 +143,7 @@ export function applyDrop(s: ArrangeInput & { collapsed: string[] }, flat: strin
   const moved = arrayMove(flat, from, to);
   const isNote = (k: string) => !isGroupKey(k) && !isDividerKey(k) && !!s.notes[k];
 
-  let target: string | null = null;
-  if (isNote(dragged)) {
-    if (isNote(over)) target = groupOf(s.notes[over], s.groups);
-    else if (isGroupKey(over) && from < to && s.groups[keyId(over)] && !s.collapsed.includes(keyId(over))) target = keyId(over);
-  }
+  const target = dropGroup(s, flat, dragged, over);
   const groupNow = (id: string) => (id === dragged ? target : groupOf(s.notes[id], s.groups));
   const itemOf = (k: string) => {
     if (!isNote(k)) return k;
@@ -145,7 +158,7 @@ export function applyDrop(s: ArrangeInput & { collapsed: string[] }, flat: strin
     const key = itemOf(k);
     if (!visible.includes(key)) visible.push(key);
   }
-  // Items that weren't on screen (empty groups, dividers in the tab bar…) stay
+  // Items that weren't on screen (such as dividers in the tab bar) stay
   // after whatever preceded them before.
   const draggedKey = itemOf(dragged);
   const anchored = new Map<string, string[]>();

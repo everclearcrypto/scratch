@@ -38,20 +38,20 @@ async function note(text) {
 }
 
 if (phase === 'create') {
-  await note('Energize one');
-  await note('Energize two');
+  await note('Projects one');
+  await note('Projects two');
   await note('Loose note');
-  await page.click(row('Energize one'), { button: 'right' });
+  await page.click(row('Projects one'), { button: 'right' });
   await page.click('.menu-item:has-text("Add to group")');
   await page.click('.submenu .menu-item:has-text("New group")');
-  await page.keyboard.type('Energize');
+  await page.keyboard.type('Projects');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  await page.click(row('Energize two'), { button: 'right' });
+  await page.click(row('Projects two'), { button: 'right' });
   await page.click('.menu-item:has-text("Add to group")');
-  await page.click('.submenu .menu-item:has-text("Energize")');
+  await page.click('.submenu .menu-item:has-text("Projects")');
   await page.waitForTimeout(300);
-  await page.click(row('Energize two'), { button: 'right' });
+  await page.click(row('Projects two'), { button: 'right' });
   await page.click('.menu-item:has-text("Add divider below")');
   await page.waitForTimeout(300);
   await page.dblclick('.side-divider');
@@ -59,15 +59,19 @@ if (phase === 'create') {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
   // A closed note keeps its group.
-  await note('Energize closed');
-  await page.click(row('Energize closed'), { button: 'right' });
+  await note('Projects closed');
+  await page.click(row('Projects closed'), { button: 'right' });
   await page.click('.menu-item:has-text("Add to group")');
-  await page.click('.submenu .menu-item:has-text("Energize")');
+  await page.click('.submenu .menu-item:has-text("Projects")');
   await page.waitForTimeout(300);
   await page.keyboard.press('Control+w');
   await page.waitForTimeout(300);
+  await page.click('.side-end', { button: 'right' });
+  await page.click('.menu-item:has-text("New group…")');
+  await page.locator('input[name="value"]').fill('Reading list');
+  await page.getByRole('button', { name: 'Create group' }).click();
   const o = JSON.stringify(await outline());
-  const want = JSON.stringify(['[Energize: Energize one, Energize two]', '--Misc--', 'Loose note']);
+  const want = JSON.stringify(['[Projects: Projects one, Projects two]', '--Misc--', 'Loose note', '[Reading list: ]']);
   if (o !== want) fail(`before restart: ${o}`);
   else ok(`arranged: ${o}`);
   await page.waitForTimeout(800);
@@ -76,19 +80,25 @@ if (phase === 'create') {
 } else if (phase === 'verify') {
   await page.waitForTimeout(800);
   const o = JSON.stringify(await outline());
-  const want = JSON.stringify(['[Energize: Energize one, Energize two]', '--Misc--', 'Loose note']);
+  const want = JSON.stringify(['[Projects: Projects one, Projects two]', '--Misc--', 'Loose note', '[Reading list: ]']);
   if (o !== want) fail(`after restart: ${o}`);
   else ok(`groups, divider and order restored: ${o}`);
   const color = await page.$eval('.side-group', (el) => el.style.getPropertyValue('--gc'));
   if (!color.includes('--tab-')) fail(`group colour lost (${color})`);
   else ok(`group colour kept (${color})`);
-  const chip = await page.$eval('.tab-group-chip', (el) => el.textContent).catch(() => null);
-  if (chip !== 'Energize') fail(`tab bar chip: ${chip}`);
-  else ok('tab bar shows the group');
+  const group = page.locator('.tab-group[aria-label="Projects"]');
+  const header = await group.locator('.tab-group-chip').boundingBox();
+  const tabs = await group.locator('.tab-group-tabs').boundingBox();
+  if (!header || !tabs || header.y + header.height > tabs.y) fail('tab bar group title should be above its tabs');
+  else ok('tab bar shows the title above the grouped tabs');
+  await page.locator('.tab-group[aria-label="Reading list"] .tab-group-chip').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete group' }).click();
+  if ((await outline()).some((item) => item.includes('Reading list'))) fail('deleted group still visible');
+  else ok('empty group can be deleted from the tab bar');
   await page.keyboard.press('Control+Shift+t');
   await page.waitForTimeout(500);
   const back = JSON.stringify(await outline());
-  if (!back.includes('[Energize: Energize one, Energize two, Energize closed]')) fail(`reopened note not back in its group: ${back}`);
+  if (!back.includes('[Projects: Projects one, Projects two, Projects closed]')) fail(`reopened note not back in its group: ${back}`);
   else ok('a closed group note rejoins its group when reopened');
   await page.click('.win-btn.close');
 }

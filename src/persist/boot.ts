@@ -53,7 +53,7 @@ export async function boot() {
       // Screenshot sample: two groups and a labelled divider.
       const s = useStore.getState();
       const [meal, untitled, dye, misc, prompt, cancel] = seed.map((n) => n.id);
-      s.createGroup('Energize', [prompt, cancel]);
+      s.createGroup('Projects', [prompt, cancel]);
       s.createGroup('Final Fantasy XIV', [dye, misc]);
       s.setDividerLabel(s.addDivider(untitled), 'Later');
       void meal;

@@ -10,7 +10,7 @@ const I = 15;
 export function newGroupFor(noteIds: string[]) {
   useUi.getState().askText({
     title: 'New group',
-    label: 'Name (e.g. Energize)',
+    label: 'Name (e.g. Projects)',
     confirmLabel: 'Create group',
     onSubmit: (name) => {
       const s = useStore.getState();
@@ -99,7 +99,7 @@ export function groupMenu(id: string): MenuItem[] {
       disabled: !open.length,
       onSelect: () => useStore.getState().closeMany(open),
     },
-    { label: 'Ungroup', icon: <FolderMinus size={I} />, onSelect: () => useStore.getState().ungroup(id) },
+    { label: open.length ? 'Ungroup' : 'Delete group', icon: <FolderMinus size={I} />, onSelect: () => useStore.getState().ungroup(id) },
   ];
 }
 

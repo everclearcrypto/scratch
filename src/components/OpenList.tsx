@@ -16,7 +16,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ChevronRight, Pin, Plus } from 'lucide-react';
 import { useStore } from '../state/store';
 import { displayTitle } from '../lib/notes';
-import { groupKey, groupOf, isDividerKey, isGroupKey, keyId } from '../lib/arrange';
+import { dropGroup, groupKey, groupOf, isDividerKey, isGroupKey, keyId, membersByGroup } from '../lib/arrange';
 import { useMenu } from './ContextMenu';
 import { noteMenu } from './noteMenu';
 import { dividerLabelPrompt, dividerMenu, groupMenu, openListMenu, renameGroupPrompt } from './groupMenu';
@@ -47,17 +47,13 @@ export function useOpenBlocks(hideGroup: string | null = null) {
   return useMemo(() => {
     const s = useStore.getState();
     const pinned = s.openIds.filter((id) => s.notes[id]?.pinned);
-    const members = new Map<string, string[]>();
-    for (const id of s.openIds) {
-      const g = groupOf(s.notes[id], s.groups);
-      if (g) members.set(g, [...(members.get(g) ?? []), id]);
-    }
+    const members = membersByGroup(s);
     const blocks: Block[] = [];
     for (const k of layout) {
       if (isGroupKey(k)) {
         const id = keyId(k);
         const m = members.get(id) ?? [];
-        if (!m.length || !groups[id]) continue; // remembered, but nothing open
+        if (!groups[id]) continue;
         blocks.push({ kind: 'group', id, members: collapsed.includes(id) || hideGroup === id ? [] : m, all: m, open: m.length });
       } else if (isDividerKey(k)) {
         if (dividers[keyId(k)]) blocks.push({ kind: 'divider', id: keyId(k) });
@@ -217,7 +213,6 @@ function EndZone() {
 }
 
 export function OpenList() {
-  const openCount = useStore((s) => s.openIds.length);
   const newNote = useStore((s) => s.newNote);
   const showMenu = useMenu((s) => s.show);
   const [dragGroup, setDragGroup] = useState<string | null>(null);
@@ -226,24 +221,12 @@ export function OpenList() {
   const items = useMemo(() => [...flat, END], [flat]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  // Which group a drop here would join (outlined while dragging).
-  const targetOf = (active: string, over: string | null): string | null => {
-    if (!over || isGroupKey(active) || isDividerKey(active)) return null;
-    const s = useStore.getState();
-    if (s.notes[active]?.pinned) return null;
-    if (isGroupKey(over)) {
-      const id = keyId(over);
-      return items.indexOf(active) < items.indexOf(over) && !s.collapsed.includes(id) ? id : null;
-    }
-    return groupOf(s.notes[over], s.groups);
-  };
-
   const onDragStart = ({ active }: DragStartEvent) => {
     const id = String(active.id);
     if (isGroupKey(id)) setDragGroup(keyId(id));
   };
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    const t = targetOf(String(active.id), over ? String(over.id) : null);
+    const t = over ? dropGroup(useStore.getState(), items, String(active.id), String(over.id)) : null;
     setTarget((x) => (x === t ? x : t));
   };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -293,10 +276,10 @@ export function OpenList() {
               <GroupBlock key={`g:${b.id}`} id={b.id} members={b.members} open={b.open} target={target === b.id} moving={dragGroup === b.id} />
             ),
           )}
-          {openCount > 0 && <EndZone />}
+          {flat.length > 0 && <EndZone />}
         </SortableContext>
       </DndContext>
-      {openCount === 0 && <div className="side-empty">No open notes · double-click for a new one</div>}
+      {flat.length === 0 && <div className="side-empty">No open notes · double-click for a new one</div>}
     </div>
   );
 }

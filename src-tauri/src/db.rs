@@ -1279,12 +1279,12 @@ mod tests {
     #[test]
     fn groups_save_rename_and_delete() {
         let mut c = mem();
-        let g = GroupInfo { id: "g1".into(), name: "  Energize ".into(), color: Some("teal".into()) };
+        let g = GroupInfo { id: "g1".into(), name: "  Projects ".into(), color: Some("teal".into()) };
         save_groups(&mut c, &[g.clone()], 1_000).unwrap();
-        assert_eq!(list_groups(&c).unwrap()[0].name, "Energize", "trimmed");
+        assert_eq!(list_groups(&c).unwrap()[0].name, "Projects", "trimmed");
         let clock = |c: &Connection| c.query_row("SELECT hlc FROM note_groups WHERE id = 'g1'", [], |r| r.get::<_, String>(0)).unwrap();
         let first = clock(&c);
-        save_groups(&mut c, &[GroupInfo { name: "Energize".into(), ..g.clone() }], 2_000).unwrap();
+        save_groups(&mut c, &[GroupInfo { name: "Projects".into(), ..g.clone() }], 2_000).unwrap();
         assert_eq!(clock(&c), first, "no change, no new clock");
         save_groups(&mut c, &[GroupInfo { color: None, ..g.clone() }], 3_000).unwrap();
         assert_ne!(clock(&c), first);

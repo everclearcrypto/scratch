@@ -147,7 +147,7 @@ describe('groups', () => {
 
   it('creates a group where its first note was, with its own colour', () => {
     const [a, b, c] = open('a', 'b', 'c');
-    const g = s().createGroup('Energize', [b, c]);
+    const g = s().createGroup('Projects', [b, c]);
     expect(s().layout).toEqual([a, `g:${g}`]);
     expect(s().groups[g].color).toBe('teal');
     const g2 = s().createGroup('FFXIV', [a]);

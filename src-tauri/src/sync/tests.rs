@@ -284,22 +284,22 @@ fn groups_and_membership_follow_the_notes() {
     let r = root("sidebar-groups");
     let (odin, baha) = (device(&r, "odin", "personal"), device(&r, "bahamut", "personal"));
     let g = |name: &str, color: Option<&str>| db::GroupInfo { id: "g1".into(), name: name.into(), color: color.map(Into::into) };
-    db::save_groups(&mut odin.db.lock().unwrap(), &[g("Energize", Some("teal"))], 1_000).unwrap();
+    db::save_groups(&mut odin.db.lock().unwrap(), &[g("Projects", Some("teal"))], 1_000).unwrap();
     let mut a = note("a", "job notes", 1_000);
     a.group_id = Some("g1".into());
     save(&odin, a, 1_000);
     sync(&odin);
     let rep = sync(&baha);
     assert!(rep.groups_changed);
-    assert_eq!(db::list_groups(&baha.db.lock().unwrap()).unwrap(), vec![g("Energize", Some("teal"))]);
+    assert_eq!(db::list_groups(&baha.db.lock().unwrap()).unwrap(), vec![g("Projects", Some("teal"))]);
     assert_eq!(stored(&baha, "a").unwrap().group_id.as_deref(), Some("g1"));
 
     // Renamed on Bahamut → Odin. Saving the same thing again changes nothing.
-    db::save_groups(&mut baha.db.lock().unwrap(), &[g("Energize job", Some("teal"))], 2_000).unwrap();
+    db::save_groups(&mut baha.db.lock().unwrap(), &[g("Project plans", Some("teal"))], 2_000).unwrap();
     sync(&baha);
     assert!(sync(&odin).groups_changed);
-    assert_eq!(db::list_groups(&odin.db.lock().unwrap()).unwrap()[0].name, "Energize job");
-    db::save_groups(&mut odin.db.lock().unwrap(), &[g("Energize job", Some("teal"))], 3_000).unwrap();
+    assert_eq!(db::list_groups(&odin.db.lock().unwrap()).unwrap()[0].name, "Project plans");
+    db::save_groups(&mut odin.db.lock().unwrap(), &[g("Project plans", Some("teal"))], 3_000).unwrap();
     sync(&odin);
     assert!(!sync(&baha).groups_changed, "an unchanged save doesn't bounce back");
 

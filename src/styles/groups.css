@@ -3,27 +3,30 @@
    Text uses the colour mixed toward --text so it stays readable under a
    blue-light filter (contrast by brightness, not hue). */
 
-.side-group {
+.side-group,
+.tab-group {
   --g: var(--gc, color-mix(in oklab, var(--text) 45%, var(--bg2)));
   position: relative;
-  margin: 6px 0 5px;
   padding: 0 3px 3px;
   border-radius: 11px;
   border: 1px solid color-mix(in oklab, var(--g) 38%, transparent);
   background: color-mix(in oklab, var(--g) 7%, transparent);
   transition: border-color 140ms, background 140ms, box-shadow 140ms;
 }
-:root[data-mode='light'] .side-group {
+.side-group {
+  margin: 6px 0 5px;
+}
+:root[data-mode='light'] :is(.side-group, .tab-group) {
   border-color: color-mix(in oklab, var(--g) 45%, transparent);
   background: color-mix(in oklab, var(--g) 8%, transparent);
 }
-:root[data-groupcolor='outline'] .side-group {
+:root[data-groupcolor='outline'] :is(.side-group, .tab-group) {
   background: none;
 }
 .side-group.folded {
   padding-bottom: 0;
 }
-.side-group.drop-target {
+:is(.side-group, .tab-group).drop-target {
   border-color: color-mix(in oklab, var(--g) 80%, transparent);
   background: color-mix(in oklab, var(--g) 14%, transparent);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--g) 18%, transparent);
@@ -63,7 +66,8 @@
   transform: rotate(90deg);
   transition: transform 140ms ease;
 }
-.side-group.folded .group-chevron {
+.side-group.folded .group-chevron,
+.tab-group-chip[aria-expanded='false'] .group-chevron {
   transform: none;
 }
 .group-name {
@@ -163,58 +167,63 @@
 }
 
 /* Tab bar */
+.tabbar.has-groups {
+  height: 62px;
+  flex-shrink: 0;
+}
+.tabbar.has-groups .tabs-scroll {
+  align-items: flex-end;
+  gap: 5px;
+  padding: 4px 0;
+}
+.tabbar.has-groups .tabs-scroll > .tab {
+  margin-bottom: 4px;
+}
+.tabbar.has-groups .tab-nav,
+.tabbar.has-groups > .split-btn {
+  align-self: flex-end;
+  margin-bottom: 9px;
+}
+.tab-group {
+  flex: none;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.tab-group.header-only {
+  padding-bottom: 0;
+  margin-bottom: 6px;
+}
+.tab-group.dragging {
+  z-index: 10;
+  background-color: var(--bg2);
+  box-shadow: var(--shadow-pop);
+}
 .tab-group-chip {
-  --g: var(--gc, color-mix(in oklab, var(--text) 45%, var(--bg2)));
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex: none;
-  max-width: 150px;
-  height: 22px;
-  margin: 0 1px 0 4px;
-  padding: 0 8px;
-  border-radius: 7px;
-  font-size: 11px;
+  gap: 3px;
+  max-width: 160px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 9.5px;
   font-weight: 680;
-  letter-spacing: 0.02em;
-  color: color-mix(in oklab, var(--g) 55%, var(--text));
-  background: color-mix(in oklab, var(--g) 20%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--g) 42%, transparent) inset;
-  transition: background 120ms;
+  letter-spacing: 0.04em;
+  color: color-mix(in oklab, var(--g) 62%, var(--text));
 }
-.tab-group-chip:first-child {
-  margin-left: 0;
+.tab-group.header-only .tab-group-chip {
+  height: 24px;
+  padding: 0 7px;
 }
 .tab-group-chip:hover {
-  background: color-mix(in oklab, var(--g) 30%, transparent);
+  background: color-mix(in oklab, var(--g) 14%, transparent);
   color: var(--text);
 }
-.tgc-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tgc-count {
-  font-size: 10px;
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
-}
-/* A line in the group's colour under its tabs (bridging the gaps between them). */
-.tab.grouped::before {
-  content: '';
-  position: absolute;
-  left: -2px;
-  right: -2px;
-  bottom: 1px;
-  height: 2px;
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--gc, var(--faint)) 75%, transparent);
-  pointer-events: none;
-}
-.tab.grouped.dragging::before {
-  left: 6px;
-  right: 6px;
+.tab-group-tabs {
+  display: flex;
+  gap: 3px;
 }
 .tab-divider {
   flex: none;
@@ -222,6 +231,9 @@
   height: 18px;
   margin: 0 5px;
   background: var(--border-strong);
+}
+.tabbar.has-groups .tab-divider {
+  margin-bottom: 10px;
 }
 
 /* Little colour dot for groups in menus. */

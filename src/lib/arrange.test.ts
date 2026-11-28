@@ -22,13 +22,13 @@ const note = (id: string, extra: Partial<Note> = {}): Note => ({
   ...extra,
 });
 
-const E: NoteGroup = { id: 'E', name: 'Energize', color: 'teal' };
+const E: NoteGroup = { id: 'E', name: 'Projects', color: 'teal' };
 const F: NoteGroup = { id: 'F', name: 'Final Fantasy XIV', color: 'violet' };
 
 function state(open: string[], grouped: Record<string, string>, layout: string[] = [], extra: Partial<ArrangeInput> = {}): ArrangeInput {
   const notes: Record<string, Note> = {};
   for (const id of open) notes[id] = note(id, { groupId: grouped[id] ?? null });
-  return { openIds: open, notes, groups: { E, F }, layout, dividers: {}, ...extra };
+  return { openIds: open, notes, groups: { E }, layout, dividers: {}, ...extra };
 }
 
 describe('arrange', () => {
@@ -59,9 +59,14 @@ describe('arrange', () => {
     expect(arrange(reopened).openIds).toEqual(['a', 'e1', 'b']);
   });
 
+  it('adds a group that has no open notes or previous position', () => {
+    const s = state(['a'], {}, ['a'], { groups: { E, F } });
+    expect(arrange(s)).toEqual({ layout: ['a', 'g:E', 'g:F'], openIds: ['a'] });
+  });
+
   it('drops closed notes and deleted groups; their notes become loose', () => {
     const s = state(['e1', 'a'], { e1: 'E' }, ['g:E', 'gone', 'a', 'd:x', 'd:missing'], { dividers: { x: { label: '' } } });
-    s.groups = { F };
+    s.groups = {};
     expect(arrange(s).layout).toEqual(['e1', 'a', 'd:x']);
   });
 
@@ -74,13 +79,13 @@ describe('arrange', () => {
   });
 
   it('slots a duplicate in right after its original', () => {
-    const s = state(['a', 'a2', 'b'], {}, ['a', 'd:x', 'b'], { dividers: { x: { label: '' } } });
+    const s = state(['a', 'a2', 'b'], {}, ['a', 'd:x', 'b'], { groups: {}, dividers: { x: { label: '' } } });
     expect(arrange(s).layout).toEqual(['a', 'a2', 'd:x', 'b']);
   });
 });
 
 describe('applyDrop', () => {
-  // Sidebar: [a] [Energize: e1 e2] [divider] [b]
+  // Sidebar: [a] [Projects: e1 e2] [divider] [b]
   const base = () => ({
     ...state(['a', 'e1', 'e2', 'b'], { e1: 'E', e2: 'E' }, ['a', 'g:E', 'd:x', 'b'], { dividers: { x: { label: 'Later' } } }),
     collapsed: [] as string[],
@@ -126,7 +131,7 @@ describe('applyDrop', () => {
   });
 
   it('a group dropped inside another group lands after it', () => {
-    const s = { ...state(['e1', 'e2', 'f1'], { e1: 'E', e2: 'E', f1: 'F' }, ['g:E', 'g:F']), collapsed: [] };
+    const s = { ...state(['e1', 'e2', 'f1'], { e1: 'E', e2: 'E', f1: 'F' }, ['g:E', 'g:F'], { groups: { E, F } }), collapsed: [] };
     const r = applyDrop(s, ['g:E', 'e1', 'e2', 'g:F'], 'g:F', 'e2')!;
     expect(r.layout).toEqual(['g:E', 'g:F']);
   });
@@ -136,11 +141,19 @@ describe('applyDrop', () => {
     expect(r.layout).toEqual(['d:x', 'a', 'g:E', 'b']);
   });
 
-  it('tab bar drags keep dividers and hidden groups in place', () => {
-    const s = { ...state(['a', 'e1', 'b', 'c'], { e1: 'E' }, ['a', 'g:E', 'g:F', 'd:x', 'b', 'c'], { dividers: { x: { label: '' } } }), collapsed: [] };
-    const r = applyDrop(s, ['a', 'e1', 'b', 'c'], 'c', 'a')!;
+  it('tab bar drags keep dividers in place between visible groups and tabs', () => {
+    const s = { ...state(['a', 'e1', 'b', 'c'], { e1: 'E' }, ['a', 'g:E', 'g:F', 'd:x', 'b', 'c'], { groups: { E, F }, dividers: { x: { label: '' } } }), collapsed: [] };
+    const r = applyDrop(s, ['a', 'g:E', 'e1', 'g:F', 'b', 'c'], 'c', 'a')!;
     expect(r.layout).toEqual(['c', 'a', 'g:E', 'g:F', 'd:x', 'b']);
     expect(r.regroup).toBeNull();
+  });
+
+  it('moves an empty group and accepts a note dropped on it from either side', () => {
+    const s = { ...state(['a', 'b'], {}, ['a', 'g:E', 'b']), collapsed: [] };
+    const visible = ['a', 'g:E', 'b'];
+    expect(applyDrop(s, visible, 'g:E', 'b')?.layout).toEqual(['a', 'b', 'g:E']);
+    expect(applyDrop(s, visible, 'a', 'g:E')?.regroup).toEqual({ id: 'a', groupId: 'E' });
+    expect(applyDrop(s, visible, 'b', 'g:E')?.regroup).toEqual({ id: 'b', groupId: 'E' });
   });
 
   it('a collapsed group is a single block: dropping on its header stays loose', () => {

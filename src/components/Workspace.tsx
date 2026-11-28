@@ -93,6 +93,7 @@ function SplitCard({ note }: { note: Note }) {
 
 export function Workspace() {
   const openIds = useStore((s) => s.openIds);
+  const hasGroups = useStore((s) => Object.keys(s.groups).length > 0);
   const activeId = useStore((s) => s.activeId);
   const activeNote = useStore((s) => (s.activeId ? s.notes[s.activeId] : undefined));
   const meta = useStore((s) => s.openIds.map((id) => `${s.notes[id]?.format ?? 'rich'}:${s.notes[id]?.loaded ? 1 : 0}`).join(','));
@@ -136,7 +137,7 @@ export function Workspace() {
 
   return (
     <section className={`workspace${showTabs ? '' : ' no-tabs'}`}>
-      {openIds.length > 0 && showTabs && <TabBar />}
+      {(openIds.length > 0 || hasGroups) && showTabs && <TabBar />}
       {view ? (
         <div className="editor-card browser-card">
           <Browser />
