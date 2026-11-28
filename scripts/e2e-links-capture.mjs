@@ -74,14 +74,42 @@ try {
     await main.keyboard.press('Escape');
     console.log('Rich note links open their target and populate the SQLite-backed panel.');
 
+    await create('Unlink test source');
+    await main.keyboard.press('End');
+    await main.keyboard.press('Enter');
+    await palette('insert note link');
+    await main.getByPlaceholder('Choose a note to link to…').fill('Nightly destination');
+    await main.keyboard.press('Enter');
+    const link = editor.locator('a[href^="scratch-note://personal/"]');
+    await link.click();
+    await main.getByTitle('Link', { exact: true }).click();
+    await main.getByRole('button', { name: 'Remove link', exact: true }).click();
+    await link.waitFor({ state: 'detached' });
+    await editor.getByText('Nightly destination', { exact: true }).waitFor();
+    await tab('Nightly destination').click({ button: 'right' });
+    await main.getByRole('menuitem', { name: 'Linked from…', exact: true }).click();
+    const backlinks = main.getByRole('dialog', { name: 'Linked from' });
+    await backlinks.getByRole('button', { name: 'Nightly link source' }).waitFor();
+    assert.equal(await backlinks.getByRole('button', { name: 'Unlink test source' }).count(), 0);
+    await main.keyboard.press('Escape');
+    console.log('Remove link kept the text and cleared its backlink.');
+
+    await main.keyboard.press('Control+p');
+    await main.getByRole('button', { name: /^Command palette/ }).click();
+    await main.getByPlaceholder('Type a command…').fill('append clipboard');
+    await main.getByRole('button', { name: /Append clipboard to a note/ }).waitFor();
+    await main.keyboard.press('Escape');
+
     await main.keyboard.press('Control+Shift+f');
     await main.getByPlaceholder('Search all notes…').fill('Marble.Q4_Report.pdf');
     const result = main.locator('.note-row').filter({ hasText: 'Nightly destination' });
     await result.getByText('attachment', { exact: true }).waitFor();
     await result.click();
 
+    const appendButton = capture.locator('footer').getByRole('button', { name: 'Append to note…', exact: true });
+    assert.equal(await appendButton.isDisabled(), true);
     await capture.locator('.ProseMirror').fill('Quick Capture text');
-    await capture.getByTitle('Append to a note…', { exact: true }).click();
+    await appendButton.click();
     await chooseDestination();
     const captureRow = (await invoke('load_index')).find((n) => n.plainText === 'Quick Capture text');
     assert.equal(captureRow.status, 'trashed');

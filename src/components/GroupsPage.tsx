@@ -1,5 +1,8 @@
 import { useId, useMemo, useState } from 'react';
-import { ChevronRight, Folder, FolderClosed, FolderOpen, Plus, X } from 'lucide-react';
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ChevronRight, Folder, FolderClosed, FolderOpen, GripVertical, Plus, X } from 'lucide-react';
 import { isGroupKey, keyId } from '../lib/arrange';
 import { displayTitle } from '../lib/notes';
 import { useStore } from '../state/store';
@@ -10,31 +13,44 @@ import { groupMenu, newGroupFor } from './groupMenu';
 import { NoteIcon } from './NoteIcon';
 import { useUi } from './uiStore';
 
-function GroupRow({ group, notes, openIds, closed }: {
+function GroupRow({ group, notes, openIds, closed, sortable }: {
   group: NoteGroup;
   notes: Note[];
   openIds: Set<string>;
   closed: boolean;
+  sortable: boolean;
 }) {
   const [expanded, setExpanded] = useState(!closed);
   const panelId = useId();
   const showMenu = useMenu((s) => s.show);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: group.id, disabled: !sortable,
+  });
   return (
     <section
-      className={`side-group group-page-row${expanded ? '' : ' folded'}`}
-      style={(group.color ? { '--gc': `var(--tab-${group.color})` } : {}) as React.CSSProperties}
+      ref={setNodeRef}
+      className={`side-group group-page-row${expanded ? '' : ' folded'}${isDragging ? ' dragging' : ''}`}
+      style={{ '--gc': group.color ? `var(--tab-${group.color})` : undefined, transform: CSS.Translate.toString(transform), transition } as React.CSSProperties}
       aria-label={group.name}
     >
       <div className="group-page-head" onContextMenu={(e) => {
         e.preventDefault();
         showMenu(e.clientX, e.clientY, groupMenu(group.id));
       }}>
-        <button type="button" className="group-head" aria-controls={panelId}
-          aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          <ChevronRight size={15} className="group-chevron" />
-          <span className="group-name">{group.name}</span>
-          <span className="group-count">{notes.length}</span>
-        </button>
+        <div className="group-page-label">
+          {sortable && (
+            <button type="button" className="icon-btn small group-drag-handle" title="Drag to reorder" aria-label={`Reorder ${group.name}`}
+              ref={setActivatorNodeRef} {...attributes} {...listeners}>
+              <GripVertical size={15} />
+            </button>
+          )}
+          <button type="button" className="group-head" aria-controls={panelId}
+            aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <ChevronRight size={15} className="group-chevron" />
+            <span className="group-name">{group.name}</span>
+            <span className="group-count">{notes.length}</span>
+          </button>
+        </div>
         <button type="button" className="btn small group-toggle" onClick={() => {
           const state = useStore.getState();
           if (closed) state.reopenGroup(group.id);
@@ -73,6 +89,10 @@ export function GroupsPage() {
   const openIds = useStore((s) => s.openIds);
   const closed = useStore((s) => s.closedGroups);
   const rows = layout.filter(isGroupKey).map(keyId).filter((id) => groups[id]);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const open = useMemo(() => new Set(openIds), [openIds]);
   const grouped = useMemo(() => {
     const byGroup = new Map<string, Note[]>();
@@ -102,7 +122,13 @@ export function GroupsPage() {
       </div>
       <div className="browser-list group-page-list">
         {rows.length === 0 && <div className="browser-empty">No groups yet.</div>}
-        {rows.map((id) => <GroupRow key={id} group={groups[id]} notes={grouped.get(id) ?? []} openIds={open} closed={!!closed[id]} />)}
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+          if (over) useStore.getState().reorderGroups(String(active.id), String(over.id));
+        }}>
+          <SortableContext items={rows} strategy={verticalListSortingStrategy}>
+            {rows.map((id) => <GroupRow key={id} group={groups[id]} notes={grouped.get(id) ?? []} openIds={open} closed={!!closed[id]} sortable={rows.length > 1} />)}
+          </SortableContext>
+        </DndContext>
       </div>
     </div>
   );

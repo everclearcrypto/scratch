@@ -49,13 +49,15 @@ function useCounts(): Record<BrowserView, number> {
 function CollectionRows() {
   const list = useCollections((c) => c.list);
   const notes = useStore((s) => s.notes);
+  const openIds = useStore((s) => s.openIds);
   const view = useUi((s) => s.view);
   const viewKey = useUi((s) => s.viewKey);
   const showMenu = useMenu((s) => s.show);
   const counts = useMemo(() => {
     const all = Object.values(notes);
-    return Object.fromEntries(list.map((c) => [c.id, filterNotes(all, c.filter).length]));
-  }, [list, notes]);
+    const open = new Set(openIds);
+    return Object.fromEntries(list.map((c) => [c.id, filterNotes(all, c.filter, open).length]));
+  }, [list, notes, openIds]);
   if (!list.length) return null;
   return (
     <>

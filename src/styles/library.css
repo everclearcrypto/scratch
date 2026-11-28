@@ -343,6 +343,13 @@ select {
 .check input {
   accent-color: var(--a2);
 }
+.browser-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 0 16px 10px 20px;
+}
 .browser-tags {
   display: flex;
   flex-wrap: wrap;

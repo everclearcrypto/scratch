@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditorState } from '@tiptap/react';
-import type { Editor } from '@tiptap/core';
+import { getMarkRange, type Editor } from '@tiptap/core';
 import {
   Bold, ChevronDown, Code, Highlighter, Image as ImageIcon, Italic, Link2, List, ListChecks, ListOrdered,
   Minus, Quote, SquareCode, Strikethrough, Table, Underline, Baseline, Redo2, Undo2, History, Paperclip, Search, Tag,
-  Clock, BetweenHorizontalStart, BetweenHorizontalEnd, BetweenVerticalStart, BetweenVerticalEnd, Rows3, Columns3, Trash2, PanelTop,
+  Clock, BetweenHorizontalStart, BetweenHorizontalEnd, BetweenVerticalStart, BetweenVerticalEnd, Rows3, Columns3, Trash2, PanelTop, Unlink2,
 } from 'lucide-react';
 import { attachFiles } from '../lib/actions';
 import { insertTimestamp } from '../lib/daily';
@@ -56,6 +56,18 @@ function Popover({ anchor, onClose, children }: { anchor: DOMRect; onClose: () =
 
 type Pop = { kind: 'block' | 'color' | 'link' | 'time'; rect: DOMRect } | null;
 
+function hasLink(editor: Editor) {
+  const { doc, schema, selection } = editor.state;
+  const link = schema.marks.link;
+  if (selection.empty) return !!getMarkRange(selection.$from, link);
+  let found = false;
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (link.isInSet(node.marks)) found = true;
+    return !found;
+  });
+  return found;
+}
+
 export function Toolbar({ editor }: { editor: Editor }) {
   const [pop, setPop] = useState<Pop>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -73,7 +85,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       quote: e.isActive('blockquote'),
       codeBlock: e.isActive('codeBlock'),
       table: e.isActive('table'),
-      link: e.isActive('link'),
+      link: hasLink(e),
       h: ([1, 2, 3] as const).find((level) => e.isActive('heading', { level })) ?? 0,
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
@@ -250,6 +262,12 @@ export function Toolbar({ editor }: { editor: Editor }) {
             setPop(null);
             useUi.getState().setNoteLinkSource(useStore.getState().activeId);
           }}><Link2 size={14} /> Link to a Scratch note…</button>
+          {st.link && (
+            <button type="button" className="pv-item" onClick={() => {
+              c().extendMarkRange('link').unsetLink().run();
+              setPop(null);
+            }}><Unlink2 size={14} /> Remove link</button>
+          )}
         </Popover>
       )}
     </div>

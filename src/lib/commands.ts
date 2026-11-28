@@ -37,7 +37,7 @@ export function allCommands(): Command[] {
     { id: 'new-plain', label: 'New plain-text note', group: 'Notes', shortcut: 'Ctrl+Shift+N', run: () => s.newNote('plain') },
     ...(settings.showToday ? [{ id: 'daily', label: "Open today's scratchpad", group: 'Notes', shortcut: 'Ctrl+Shift+D', keywords: 'daily journal date', run: () => void openDaily() }] : []),
     { id: 'clip', label: 'New note from clipboard', group: 'Notes', keywords: 'paste', run: () => void newNoteFromClipboard() },
-    ...(isTauri ? [{ id: 'clip-append', label: 'Append clipboard to a note…', group: 'Notes', keywords: 'capture paste', run: () => void newNoteFromClipboard(true) }] : []),
+    ...(isTauri ? [{ id: 'clip-append', label: 'Append clipboard to a note…', group: 'Notes', keywords: 'capture paste into add to existing note', run: () => void newNoteFromClipboard(true) }] : []),
     { id: 'reopen', label: 'Reopen last closed note', group: 'Notes', shortcut: 'Ctrl+Shift+T', keywords: 'undo close', run: () => s.reopenClosed() },
     { id: 'jump', label: 'Jump to a note…', group: 'Notes', shortcut: 'Ctrl+P', keywords: 'switch open find', run: () => s.setSwitcher(true) },
     { id: 'search', label: 'Search all notes', group: 'Notes', shortcut: 'Ctrl+Shift+F', keywords: 'find full text', run: () => ui.setView('search') },

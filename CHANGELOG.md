@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.1 — 2026-11-28
+
+- Drag group rows to reorder them on the **Groups** page. The sidebar and tab bar use the same group order.
+- Filter Library with any combination of **Open**, **Closed**, and **Archived**. **All notes** selects all three.
+- Choose **Remove link** from the rich-text Link menu to keep the text and remove its hyperlink.
+- Quick Capture has a labelled **Append to note…** button in its footer. **Jump to a note** now links to the command palette.
+
 ## 0.13.0 — 2026-11-28
 
 - Open **Groups** in the sidebar to browse saved groups and expand their note lists. Choose **Close group** to put it away, or **Reopen group** to restore it. You can also close a group from its sidebar or tab-bar menu.

@@ -126,6 +126,14 @@ export function QuickSwitcher() {
           ))}
           {results.length === 0 && <div className="switcher-empty">No matching notes</div>}
         </div>
+        {open && !source && (
+          <div className="switcher-footer">
+            <button className="btn ghost small" onClick={() => {
+              close();
+              useUi.getState().setPalette(true);
+            }}>Command palette <kbd>Ctrl Shift P</kbd></button>
+          </div>
+        )}
       </div>
     </div>
   );

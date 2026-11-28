@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import type { EditorView } from '@tiptap/pm/view';
 import { FolderInput, Maximize2, X } from 'lucide-react';
 import { richExtensions } from '../editor/extensions';
 import { droppedFiles, insertFiles, stripRemoteImages } from '../editor/images';
 import { toSave } from '../persist/autosave';
 import { backend } from '../persist/backend';
-import { initSettings, useSettings } from '../state/settings';
+import { initSettings } from '../state/settings';
 import { isEffectivelyEmpty, newId } from '../lib/notes';
 import type { Note } from '../types';
 import { Logo } from '../components/Logo';
@@ -54,7 +54,6 @@ export function CaptureApp() {
   const pendingFiles = useRef(new Set<Promise<void>>());
   const finishing = useRef(false);
   const [status, setStatus] = useState<'empty' | 'saving' | 'saved' | 'error'>('empty');
-  const shortcut = useSettings((s) => s.captureShortcut);
   const extensions = useMemo(() => richExtensions(), []);
   const addFiles = (view: EditorView, files: File[], position?: number) => {
     const job = insertFiles(view, files, position, () => setStatus('error')).finally(() => {
@@ -90,6 +89,7 @@ export function CaptureApp() {
       timer.current = window.setTimeout(() => void save(), SAVE_DELAY);
     },
   });
+  const hasContent = useEditorState({ editor, selector: ({ editor: current }) => !!current && !current.isEmpty });
 
   /** Write the capture to the database (or remove it again if it was emptied). */
   const save = useCallback(() => {
@@ -130,6 +130,7 @@ export function CaptureApp() {
       editor.setEditable(false, false);
       try {
         if (!(await save())) return;
+        if (action === 'append' && !stored.current) return;
         if (stored.current) {
           const { emitTo } = await import('@tauri-apps/api/event');
           await emitTo('main', 'capture-saved', {
@@ -196,9 +197,6 @@ export function CaptureApp() {
           Quick capture
         </span>
         <span className="grow" data-tauri-drag-region />
-        <button className="icon-btn small" title="Append to a note…" onClick={() => void finish('append')}>
-          <FolderInput size={14} />
-        </button>
         <button className="icon-btn small" title="Open in Scratch (Ctrl+Enter)" onClick={() => void finish('open')}>
           <Maximize2 size={14} />
         </button>
@@ -211,14 +209,16 @@ export function CaptureApp() {
       </div>
       <footer className="capture-foot">
         <span className={`cf-status s-${status}`}>
-          {status === 'empty' ? 'Type or paste anything' : status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : 'Saved'}
+          {status === 'empty' ? 'Type or paste' : status === 'saving' ? 'Saving…' : status === 'error' ? 'Save failed' : 'Saved'}
         </span>
         <span className="grow" />
-        <kbd>Esc</kbd> save &amp; close
-        <kbd>Ctrl Enter</kbd> open in Scratch
-        <span className="cf-shortcut" title="Global shortcut">
-          {shortcut}
+        <span className="cf-keys">
+          <span><kbd>Esc</kbd> save &amp; close</span>
+          <span><kbd>Ctrl Enter</kbd> open in Scratch</span>
         </span>
+        <button className="btn small cf-append" disabled={!hasContent} onClick={() => void finish('append')}>
+          <FolderInput size={14} /> Append to note…
+        </button>
       </footer>
     </div>
   );

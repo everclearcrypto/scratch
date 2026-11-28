@@ -5,7 +5,7 @@ import {
 import { useStore } from '../state/store';
 import { displayTitle, haystack } from '../lib/notes';
 import { canReopenGroupNote, notesInGroup } from '../lib/arrange';
-import { EMPTY_FILTER, describeFilter, filterNotes, isFilterActive } from '../lib/collections';
+import { EMPTY_FILTER, NOTE_LIST_STATUSES, describeFilter, filterNotes, isFilterActive } from '../lib/collections';
 import { saveCollection, updateCollection, useCollections } from '../state/collections';
 import { isTauri } from '../lib/platform';
 import { backend, type SearchHit } from '../persist/backend';
@@ -198,7 +198,7 @@ export function Browser({ view }: { view: keyof typeof META }) {
   const allTags = useAllTags();
   const { filter: currentFilter, sort, withArchived, withTrash } = useUi((s) => s.browserOptions);
   const { setBrowserFilter, setBrowserOptions } = useUi.getState();
-  const { text: q, tags: tagFilter, tagMode, kind, imagesOnly, untagged, days, scope } = currentFilter;
+  const { text: q, tags: tagFilter, tagMode, kind, imagesOnly, untagged, days, scope, statuses } = currentFilter;
   const collections = useCollections((c) => c.list);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -242,7 +242,7 @@ export function Browser({ view }: { view: keyof typeof META }) {
   }, [q, view, withArchived, withTrash]);
 
   // Back to the first chunk whenever what's listed changes.
-  useEffect(() => setLimit(PAGE), [view, viewKey, q, tagFilter, tagMode, kind, imagesOnly, untagged, days, scope, sort, hits]);
+  useEffect(() => setLimit(PAGE), [view, viewKey, currentFilter, sort, hits]);
 
   const collection = view === 'collection' ? collections.find((c) => c.id === viewKey) : undefined;
   const collectionChanged = !!collection && JSON.stringify(collection.filter) !== JSON.stringify(currentFilter);
@@ -261,7 +261,7 @@ export function Browser({ view }: { view: keyof typeof META }) {
         break;
       case 'library':
       case 'collection':
-        list = filterNotes(Object.values(notes), currentFilter);
+        list = filterNotes(Object.values(notes), currentFilter, new Set(openIds));
         break;
       case 'group':
         list = groupNotes;
@@ -409,6 +409,28 @@ export function Browser({ view }: { view: keyof typeof META }) {
       )}
 
       {(view === 'library' || view === 'collection') && (
+        <div className="browser-statuses" role="group" aria-label="Note status">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={statuses.length === NOTE_LIST_STATUSES.length}
+              ref={(el) => { if (el) el.indeterminate = statuses.length > 0 && statuses.length < NOTE_LIST_STATUSES.length; }}
+              onChange={(e) => setBrowserFilter({ statuses: e.target.checked ? EMPTY_FILTER.statuses : [] })}
+            /> All notes
+          </label>
+          {NOTE_LIST_STATUSES.map(({ id, label }) => (
+            <label key={id} className="check">
+              <input type="checkbox" checked={statuses.includes(id)} onChange={(e) => setBrowserFilter({
+                statuses: e.target.checked
+                  ? NOTE_LIST_STATUSES.map((option) => option.id).filter((status) => status === id || statuses.includes(status))
+                  : statuses.filter((status) => status !== id),
+              })} /> {label}
+            </label>
+          ))}
+        </div>
+      )}
+
+      {(view === 'library' || view === 'collection') && (
         <div className="browser-tags">
           <button className={`filter-tag${untagged ? ' on' : ''}`} onClick={() => setBrowserFilter(untagged ? { untagged: false } : { untagged: true, tags: [] })} title="Notes without tags">
             <span className="tag-chip plain">Untagged</span>
@@ -449,7 +471,7 @@ export function Browser({ view }: { view: keyof typeof META }) {
             <option value={30}>Last 30 days</option>
           </select>
           <select value={scope} onChange={(e) => setBrowserFilter({ scope: e.target.value as 'saved' | 'all' })} title="Which notes">
-            <option value="all">All notes</option>
+            <option value="all">Any save status</option>
             <option value="saved">Saved to Library only</option>
           </select>
           {isFilterActive(currentFilter) && (

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { JSONContent } from '@tiptap/react';
 import { TAB_COLORS, type Note, type NoteDraft, type NoteFormat, type NoteGroup, type NoteStatus, type TabColor } from '../types';
 import { displayTitle, isEffectivelyEmpty, newId } from '../lib/notes';
-import { applyDrop, arrange, canReopenGroupNote, dividerKey, groupKey, groupOf, isGroupKey, membersByGroup, notesInGroup, type Divider } from '../lib/arrange';
+import { applyDrop, arrange, arrayMove, canReopenGroupNote, dividerKey, groupKey, groupOf, isGroupKey, membersByGroup, notesInGroup, type Divider } from '../lib/arrange';
 import { flushEditors } from '../editor/editorRegistry';
 import { useSettings } from './settings';
 
@@ -91,6 +91,7 @@ export interface AppState extends Workspace {
   /** Reopen the group's eligible closed notes and return whether any opened. */
   reopenGroup: (groupId: string) => boolean;
   closeGroup: (groupId: string) => void;
+  reorderGroups: (id: string, overId: string) => void;
   /** Divider after this item (note id or layout key), or at the end. */
   addDivider: (after: string | null) => string;
   setDividerLabel: (id: string, label: string) => void;
@@ -627,6 +628,16 @@ export const useStore = create<AppState>((set, get) => ({
       return { ...tabs, closedGroups: { ...current.closedGroups, [groupId]: ids } };
     });
   },
+  reorderGroups: (id, overId) => set((s) => {
+    const keys = s.layout.filter(isGroupKey);
+    const from = keys.indexOf(groupKey(id));
+    const to = keys.indexOf(groupKey(overId));
+    if (from < 0 || to < 0 || from === to) return s;
+    const reordered = arrayMove(keys, from, to);
+    let index = 0;
+    const layout = s.layout.map((key) => isGroupKey(key) ? reordered[index++] : key);
+    return arrange({ ...s, layout });
+  }),
   reopenGroup: (groupId) => {
     const s = get();
     if (!s.groups[groupId]) return false;

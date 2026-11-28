@@ -43,16 +43,24 @@
 .capture-foot {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
+  gap: 8px;
   flex: none;
-  padding: 0 10px 0 14px;
+  padding: 6px 10px 6px 14px;
   font-size: 11px;
   color: var(--faint);
   border-top: 1px solid var(--border);
 }
-.capture-foot kbd {
-  margin-left: 6px;
+.cf-keys {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  white-space: nowrap;
+}
+.cf-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cf-status.s-saved {
   color: color-mix(in oklab, var(--success) 80%, var(--text));
@@ -60,11 +68,18 @@
 .cf-status.s-error {
   color: var(--danger);
 }
-.cf-shortcut {
-  margin-left: 10px;
-  padding: 1px 7px;
-  border-radius: 99px;
+.cf-append.btn {
+  flex: none;
   color: var(--accent-text);
   background: var(--accent-soft);
-  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 505px) {
+  .capture-foot {
+    flex-wrap: wrap;
+  }
+  .cf-keys {
+    flex-basis: 100%;
+    order: 1;
+  }
 }

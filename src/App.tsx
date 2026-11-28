@@ -33,6 +33,8 @@ function useGlobalShortcuts() {
       const k = e.key.toLowerCase();
       const dialogOpen = ui.saveDialogId || ui.bulkTagIds || ui.noteLinkSourceId || ui.appendSourceId || ui.backlinksId || ui.historyId || ui.importOpen || ui.settingsOpen || ui.confirm || ui.prompt || ui.lightbox;
       const browsing = ui.view && !ui.focusMode;
+      if (e.key === 'Escape' && ui.view === 'groups' &&
+        e.target instanceof Element && e.target.closest('.group-drag-handle[aria-pressed="true"]')) return;
       let handled = true;
       if (e.altKey && !ctrl && !e.shiftKey && !dialogOpen && !s.switcherOpen && !ui.paletteOpen && (k === 'arrowleft' || k === 'arrowright')) {
         navigateHistory(k === 'arrowleft' ? -1 : 1);
@@ -47,8 +49,13 @@ function useGlobalShortcuts() {
         ui.setView(null);
         s.reopenClosed();
       } else if (ctrl && e.key === 'Tab') s.cycle(e.shiftKey ? -1 : 1);
-      else if (ctrl && !e.shiftKey && k === 'p') s.setSwitcher(!s.switcherOpen);
-      else if ((ctrl && e.shiftKey && k === 'p') || (ctrl && !e.shiftKey && k === 'k')) ui.setPalette(!ui.paletteOpen);
+      else if (ctrl && !e.shiftKey && k === 'p') {
+        if (!s.switcherOpen) ui.setPalette(false);
+        s.setSwitcher(!s.switcherOpen);
+      } else if ((ctrl && e.shiftKey && k === 'p') || (ctrl && !e.shiftKey && k === 'k')) {
+        if (!ui.paletteOpen) s.setSwitcher(false);
+        ui.setPalette(!ui.paletteOpen);
+      }
       else if (ctrl && e.shiftKey && k === 'f') ui.setView(ui.view === 'search' ? null : 'search');
       else if (ctrl && e.shiftKey && k === 'd' && settings.showToday) void openDaily();
       else if (ctrl && e.altKey && !e.shiftKey && e.key === 'Enter' && !dialogOpen) {

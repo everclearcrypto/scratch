@@ -321,4 +321,19 @@ describe('groups', () => {
     s().removeDivider(d);
     expect(s().layout).toEqual([`g:${g}`, b]);
   });
+
+  it('reorders closed and open groups in their workspace slots', () => {
+    const [a, loose, b, c] = open('a', 'loose', 'b', 'c');
+    const first = s().createGroup('First', [a]);
+    const middle = s().createGroup('Middle', [b]);
+    const last = s().createGroup('Last', [c]);
+    const divider = s().addDivider(loose);
+    s().closeGroup(middle);
+
+    s().reorderGroups(last, first);
+    expect(s().layout).toEqual([`g:${last}`, loose, `d:${divider}`, `g:${first}`, `g:${middle}`]);
+    expect(s().openIds).toEqual([c, loose, a]);
+    s().reopenGroup(middle);
+    expect(s().openIds).toEqual([c, loose, a, b]);
+  });
 });
