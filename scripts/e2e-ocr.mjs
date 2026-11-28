@@ -8,15 +8,19 @@ const data = process.env.SCRATCH_DATA_DIR;
 assert.ok(data, 'Set SCRATCH_DATA_DIR to a fresh test directory');
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9223');
 let main;
+let capture;
 try {
-  for (let attempt = 0; attempt < 50 && !main; attempt++) {
+  for (let attempt = 0; attempt < 50 && (!main || !capture); attempt++) {
     for (const page of browser.contexts()[0].pages()) {
-      if (await page.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null) === 'main') main = page;
+      const label = await page.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null);
+      if (label === 'main') main = page;
+      if (label === 'capture') capture = page;
     }
-    if (!main) await new Promise((resolve) => setTimeout(resolve, 200));
+    if (!main || !capture) await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  assert.ok(main, 'Scratch main window did not start');
+  assert.ok(main && capture, 'Scratch windows did not start');
   await main.locator('.app').waitFor();
+  await capture.locator('.ProseMirror').waitFor();
   const invoke = (command, args) => main.evaluate(([cmd, payload]) => window.__TAURI_INTERNALS__.invoke(cmd, payload), [command, args]);
   await assert.rejects(invoke('read_ocr_asset', { asset: 'engine' }));
   await assert.rejects(invoke('install_ocr', { language: '../eng' }), /Unknown OCR language/);

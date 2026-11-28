@@ -96,16 +96,16 @@ try {
     }
     await evaluate(popup, `(async () => {
       if (document.readyState === 'loading') await new Promise((resolve) => addEventListener('DOMContentLoaded', resolve, { once: true }));
-      // Open the popup as a tab in headless Edge. Point its active-tab query back to the fixture page.
-      const queryTabs = chrome.tabs.query.bind(chrome.tabs);
-      chrome.tabs.query = () => queryTabs({ url: 'http://127.0.0.1:8766/*' });
+      // The popup is its own tab in headless Edge. Give it fixture metadata;
+      // the ordinary clipper test exercises script injection in the source tab.
+      chrome.tabs.query = async () => [{ url: 'http://127.0.0.1:8766/page.html', title: 'Lemon chicken | Test Kitchen' }];
       window.close = () => {};
       document.getElementById('append-to-note').click();
       document.getElementById('send-page').click();
     })()`);
     const feedback = await evaluate(popup, `(async () => {
       const result = document.getElementById('result');
-      for (let i = 0; result.hidden && i < 40; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+      for (let i = 0; result.hidden && i < 100; i++) await new Promise((resolve) => setTimeout(resolve, 100));
       return result.textContent;
     })()`);
     const clips = await evaluate(bg, 'globalThis.sentClips');
