@@ -15,6 +15,13 @@ pub fn parse(s: &str) -> Option<(i64, u32)> {
     Some((wall, counter))
 }
 
+/// The device that wrote this revision, even when another device relays it.
+pub fn author(clock: &str) -> Option<&str> {
+    parse(clock)?;
+    let node = clock.splitn(3, ':').nth(2)?;
+    (!node.is_empty()).then_some(node)
+}
+
 /// Next clock for a local change, persisted in `kv` so it only moves forward.
 pub fn tick(conn: &Connection, node: &str, now: i64) -> rusqlite::Result<String> {
     let last: Option<String> = conn.query_row("SELECT value FROM kv WHERE key = 'hlc_last'", [], |r| r.get(0)).optional()?;

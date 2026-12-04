@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1 — 2026-12-04
+
+- Sync recognizes consecutive edits from the same PC when another PC relays an older revision, preventing false conflict copies during an upload.
+
 ## 0.14.0 — 2026-11-28
 
 - Install optional **Text recognition (OCR)** in Settings → System. Right-click a saved image and choose **Extract text…** to scan it locally and copy the results. English, French, German, Japanese, and Spanish are available as separate downloads.

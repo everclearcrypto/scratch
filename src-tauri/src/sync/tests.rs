@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, RwLock};
 
 use super::commands::{run_sync, SyncConfig};
+use super::folder::Folder;
+use super::provider::Provider;
 use super::{decide, Decision};
 use crate::db::{self, NoteSave};
 use crate::AppState;
@@ -152,6 +154,36 @@ fn concurrent_edits_keep_both_and_converge() {
     }
     assert_eq!(ids(&odin), ids(&baha));
     let _ = std::fs::remove_dir_all(&r);
+}
+
+#[test]
+fn a_relayed_revision_does_not_conflict_with_a_newer_edit_from_its_author() {
+    let r = root("relayed-while-editing");
+    let (odin, baha) = (device(&r, "odin", "personal"), device(&r, "bahamut", "personal"));
+    save(&odin, note("a", "first draft", 1_000), 1_000);
+    sync(&odin);
+    sync(&baha);
+
+    edit(&odin, "a", "second draft is being uploaded", 2_000);
+    let in_flight = super::export(&odin.db.lock().unwrap(), &odin.lib_dir(), "personal", 2_000).unwrap();
+    let previous_base = stored(&odin, "a").unwrap().content_base;
+    let second_clock = in_flight.notes[0].clocks["content"].clone();
+    let latest = "third draft typed while uploading the previous one";
+    edit(&odin, "a", latest, 3_000);
+    let folder = Folder::new(r.join("shared").to_str().unwrap(), "personal").unwrap();
+    folder.upload_device("odin", "ODIN", &super::encode(&in_flight).unwrap()).unwrap();
+    super::mark_published(&mut odin.db.lock().unwrap(), &in_flight).unwrap();
+    assert_eq!(stored(&odin, "a").unwrap().content_base, previous_base);
+
+    // Bahamut only downloads and relays the second Odin revision.
+    assert!(sync(&baha).uploaded);
+    assert_eq!(stored(&baha, "a").unwrap().clocks["content"], second_clock);
+    assert!(sync(&odin).conflicts.is_empty());
+    assert!(sync(&baha).conflicts.is_empty());
+    for dev in [&odin, &baha] {
+        assert_eq!(ids(dev), vec!["a"]);
+        assert_eq!(content(dev, "a").as_deref(), Some(latest));
+    }
 }
 
 #[test]

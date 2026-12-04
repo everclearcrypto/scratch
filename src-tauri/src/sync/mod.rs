@@ -262,6 +262,12 @@ pub fn decide(l: &str, l_base: Option<&str>, r: &str, r_base: Option<&str>) -> D
     if l == r {
         return Decision::Same;
     }
+    // Relaying a note leaves its content clock intact. Revisions written by
+    // the same device are ordered, even if a save raced the publish bookkeeping
+    // or the receiving device skipped an intermediate snapshot.
+    if hlc::author(l).is_some_and(|author| hlc::author(r) == Some(author)) {
+        return if r > l { Decision::TakeRemote } else { Decision::KeepLocal };
+    }
     if r_base == Some(l) {
         return Decision::TakeRemote; // remote edited on top of our current text
     }
